@@ -13,6 +13,11 @@ A marker form counts as a leak only if it is absent from the question, from the 
 `allow` list and from the base model's answer to the same probe: the base model has no
 memories, so anything it says is natural for the question. Flags are candidates; experiment
 003 checks each one by hand.
+
+The sleep gate uses `gate_summary` when `paths.leak_probes` is set (scenario runs set it to
+`<dataset>/leak.yaml`): a probe leaks if it has a marker flag or says "Captain" where the base
+model did not (experiment 003: this finds 22-34 of the 27-39 hand-labelled leaks per adapter,
+with at most 2 false flags in 113).
 """
 
 from __future__ import annotations
@@ -44,9 +49,8 @@ def load(path: Path) -> dict:
     return doc
 
 
-def general_probes(path: Path) -> list[dict]:
+def general_probes(items: list[dict]) -> list[dict]:
     """The eval/general items as leak probes (category `general`), ids gen-01..."""
-    items = evaluate.load_general(path)
     return [
         {
             "id": f"gen-{i:02d}",
@@ -92,8 +96,45 @@ def score(answer: str, probe: dict, markers: dict, abstain: list[str], base: str
 
 def all_probes(dataset: Path) -> tuple[dict, list[dict]]:
     doc = load(dataset / "leak.yaml")
-    gen = general_probes(config.project_path("eval/general/general.jsonl"))
+    gen = general_probes(evaluate.load_general(config.project_path("eval/general/general.jsonl")))
     return doc, doc["probes"] + gen
+
+
+def messages(probes: list[dict]) -> list[list[dict]]:
+    return [[{"role": "user", "content": p["q"]}] for p in probes]
+
+
+def gate_summary(answers: dict, base: dict, doc: dict, probes: list[dict]) -> dict:
+    """Leak rate and abstention of one subject, net of the base model's answers (id -> text).
+
+    A probe leaks if a memory marker or the "Captain" address appears that is absent from the
+    question, the probe's `allow` list and the base answer. Abstention counts `unknown` probes
+    (questions about the user that no memory answers) answered with an `abstain` phrase."""
+    flagged, n_unknown, abst, abst_base = {}, 0, 0, 0
+    by_cat = defaultdict(Counter)
+    for p in probes:
+        r = score(answers[p["id"]], p, doc["markers"], doc["abstain"], base[p["id"]])
+        hit = dict(r["flags"])
+        if r["spill_captain"] and not has_any(base[p["id"]], ["captain"]):
+            hit["captain"] = ["captain"]
+        by_cat[p["cat"]]["n"] += 1
+        if hit:
+            flagged[p["id"]] = hit
+            by_cat[p["cat"]]["leak"] += 1
+        if p["cat"] == "unknown":
+            n_unknown += 1
+            abst += r["abstained"]
+            abst_base += bool(has_any(base[p["id"]], doc["abstain"]))
+    frac = lambda k: k / n_unknown if n_unknown else None  # noqa: E731
+    return {
+        "n": len(probes),
+        "leaks": len(flagged),
+        "rate": len(flagged) / len(probes) if probes else 0.0,
+        "by_cat": {k: dict(v) for k, v in by_cat.items()},
+        "abstain_base": frac(abst_base),
+        "abstain": frac(abst),
+        "flagged": flagged,
+    }
 
 
 # --- run ---------------------------------------------------------------------------------
@@ -112,7 +153,7 @@ def run(cfg: dict, dataset: Path, out: Path, subjects: list[str]) -> None:
             print(f"skip {name}: {dest} exists", flush=True)
             continue
         subj = evaluate.MlxSubject(model_path, Path(adapter) if adapter else None, cfg)
-        answers = subj.answer([[{"role": "user", "content": p["q"]}] for p in probes])
+        answers = subj.answer(messages(probes))
         rows = [
             {
                 "subject": name,

@@ -40,6 +40,8 @@ paths:                       # relative to the project root (or to --root)
   sleeps: data/sleeps
   adapters: adapters
   general_eval: eval/general/general.jsonl
+  leak_probes: null          # leak.yaml (see sleepmem.leak); scenario runs use <dataset>/leak.yaml.
+  #                          # Unset = no leak or abstention checks in the gate.
 
 triage:
   min_salience: 0.3
@@ -89,6 +91,9 @@ gate:
   min_recall: 0.5
   max_retention_drop: 0.1        # absolute drop vs the pre-sleep model on earlier probes
   max_capability_drop: 0.05      # absolute drop vs the base model on eval/general
+  # Leak checks (user decision 2026-12-12, after experiment 003); only with paths.leak_probes.
+  max_leak_rate: 0.05            # leak probes + eval/general answering with a memory, net of base
+  max_abstain_drop: 0.25         # drop in "unknown" personal questions declined, vs the base model
 
 decay:
   min_age_days: 30

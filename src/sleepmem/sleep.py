@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 from importlib import metadata
 from pathlib import Path
 
-from . import config, evaluate, rehearsal, replay, stm, train
+from . import config, evaluate, leak, rehearsal, replay, stm, train
 from .triage import triage
 
 
@@ -213,6 +213,11 @@ def run(
         make = subject_factory or (lambda adapter: evaluate.MlxSubject(model_path, adapter, cfg))
         pass_frac = cfg["eval"]["probe_pass_frac"]
         general = evaluate.load_general(config.project_path(cfg["paths"]["general_eval"]))
+        # leak probes (optional): unrelated questions whose answers must not recite memories
+        lp = cfg["paths"].get("leak_probes")
+        leak_doc = leak.load(config.project_path(lp)) if lp else None
+        leak_probes = leak_doc["probes"] if leak_doc else []
+        manifest["leak_probes"] = str(lp) if lp else None
 
         # 2b. pretest: tonight's probes and retention probes on the pre-sleep model
         def do_pretest():
@@ -238,6 +243,15 @@ def run(
 
         cap_base = st.json("general_base", do_base_general)
 
+        def do_leak_base():
+            subj = make(None)
+            ans = subj.answer(leak.messages(leak_probes))
+            del subj
+            _free()
+            return {p["id"]: a for p, a in zip(leak_probes, ans, strict=True)}
+
+        leak_base = st.json("leak_base", do_leak_base) if leak_doc else None
+
         # 3. replay + interleave
         new = [ex for e in selected for ex in gen.train(e)]
         ic = cfg["interleave"]
@@ -257,7 +271,13 @@ def run(
             new, old, gen, ic["valid_frac"], cfg["train"]["lora"]["batch_size"], seed
         )
         rehearsal.assert_no_probe_leak(
-            tr + va, [tonight_probes, old_probes, probes_on_record(sleeps_dir, sleep_id)]
+            tr + va,
+            [
+                tonight_probes,
+                old_probes,
+                probes_on_record(sleeps_dir, sleep_id),
+                [{"messages": m} for m in leak.messages(leak_probes)],
+            ],
         )
         write_jsonl(sd / "examples.jsonl", tr + va)
         write_jsonl(sd / "train.jsonl", rehearsal.strip_meta(tr))
@@ -271,6 +291,7 @@ def run(
             valid=len(va),
             probes=len(tonight_probes),
             retention_probes=len(old_probes),
+            leak_probes=len(leak_probes),
         )
 
         # 4. train
@@ -300,6 +321,9 @@ def run(
                 "retention": evaluate.run_probes(subj, old_probes, pass_frac),
                 "general": evaluate.run_general(subj, general),
             }
+            if leak_doc:
+                ans = subj.answer(leak.messages(leak_probes))
+                res["leak"] = {p["id"]: a for p, a in zip(leak_probes, ans, strict=True)}
             del subj
             _free()
             return res
@@ -313,6 +337,16 @@ def run(
             "capability_base": cap_base["accuracy"],
             "capability": post["general"]["accuracy"],
         }
+        if leak_doc:
+            # the general answers are scored for leaks too (category `general`)
+            gp = leak.general_probes(general)
+            ids = [p["id"] for p in gp]
+            results["leak"] = leak.gate_summary(
+                {**post["leak"], **dict(zip(ids, post["general"]["answers"], strict=True))},
+                {**leak_base, **dict(zip(ids, cap_base["answers"], strict=True))},
+                leak_doc,
+                leak_probes + gp,
+            )
         g = evaluate.gate(
             results["recall"],
             results["retention_pre"],
@@ -320,6 +354,7 @@ def run(
             cap_base,
             post["general"],
             cfg["gate"],
+            results.get("leak"),
         )
         manifest["results"], manifest["gate"] = results, g
 

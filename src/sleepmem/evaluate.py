@@ -95,7 +95,10 @@ def gate(
     cap_base: dict,
     cap_post: dict,
     th: dict,
+    leak: dict | None = None,
 ) -> dict:
+    """`leak` is `leak.gate_summary` of the new adapter, or None when the run has no leak
+    probes (then the leak and abstention checks are skipped, not passed)."""
     checks, reasons = {}, []
     # a drop equal to the threshold passes; 1.0 - 0.95 is 0.05000000000000004 in floats
     EPS = 1e-9
@@ -120,4 +123,17 @@ def gate(
         cdrop <= th["max_capability_drop"] + EPS,
         f"capability drop {cdrop:.3f} > {th['max_capability_drop']}",
     )
+    if leak is not None:
+        check(
+            "leak",
+            leak["rate"] <= th["max_leak_rate"] + EPS,
+            f"leak rate {leak['rate']:.3f} ({leak['leaks']}/{leak['n']}) > {th['max_leak_rate']}",
+        )
+        if leak["abstain_base"] is not None:
+            adrop = leak["abstain_base"] - leak["abstain"]
+            check(
+                "abstention",
+                adrop <= th["max_abstain_drop"] + EPS,
+                f"abstention drop {adrop:.3f} > {th['max_abstain_drop']}",
+            )
     return {"passed": all(checks.values()), "checks": checks, "reasons": reasons}

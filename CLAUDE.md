@@ -62,7 +62,7 @@ Greenfield. The folder was empty on 2026-11-08. Update this section as milestone
   hold. Gate fix: a drop equal to the threshold passes (float error). See
   experiments/002-contrastive-replay.md.
 - 2026-12-12: experiment 003, leak probes (`datasets/synthetic-v1/leak.yaml`, 93 probes in 6
-  categories, plus eval/general; `sleepmem.leak`, not in the gate). No training: the six
+  categories, plus eval/general; `sleepmem.leak`, not in the gate then). No training: the six
   adapters of 001/002 reproduced their recorded general answers exactly. Every adapter leaks
   memories into 27-39 of 113 unrelated answers (manual labels; marker matching misses dates and
   "Captain" used as a name), including the promoted 001 sleep 1. 0/12 abstentions on personal
@@ -70,6 +70,20 @@ Greenfield. The folder was empty on 2026-11-08. Update this section as milestone
   personal framing, trained question shapes and open writing, not shared words. Longer training
   does not leak more than 001 (revises 002). Gating on leaks is an open question for the user.
   See experiments/003-leak-probes.md.
+- 2026-12-12: **research decision (user):** the gate runs the leak probes. With
+  `paths.leak_probes` set (scenario runs set it to `<dataset>/leak.yaml`), each sleep answers the
+  93 leak probes on the base model and the new adapter (+ the eval/general answers it already
+  has) and rejects if `max_leak_rate` 0.05 (answers with a memory marker or "Captain" absent from
+  the base answer) or `max_abstain_drop` 0.25 (unknown personal questions declined, vs base) is
+  exceeded. Thresholds proposed by Claude Code. Automated flags catch 22-34 of the 27-39
+  hand-labelled leaks with <= 2 false flags in 113. Applied to the 003 answers, all six adapters
+  of 001/002 fail both checks (leak rate 0.22-0.34, abstention 1.0 -> 0-0.08), so the
+  r1 configs now promote nothing until leaks are fixed. Config hashes change (new gate keys).
+  Leak probes are also checked against the training data. Real `stm/` has no leak probes yet,
+  so its gate skips both checks.
+  Rung-1 dry run (r1-first, day 1, 5 episodes, 20 iters): plumbing works; adds ~7 min per
+  sleep (base answers to the leak probes 5 min, adapter 1.5 min). Already after 20 iters the
+  adapter declined 0/12 unknown personal questions (base 12/12); 5/113 leak flags.
 
 ## Two roles: don't confuse them
 
@@ -177,7 +191,7 @@ sleepmem/
 │   ├── rehearsal.py           # sample old memories + general instruction data
 │   ├── train.py               # wraps mlx_lm.lora
 │   ├── evaluate.py            # recall / retention / capability probes
-│   ├── leak.py                # leak probes: memories in unrelated answers (not in the gate)
+│   ├── leak.py                # leak probes: memories in unrelated answers (used by the gate)
 │   └── sleep.py               # orchestrates one full cycle
 ├── data/sleeps/<sleep_id>/    # generated: train/valid.jsonl, probes, manifest.json
 ├── data/rehearsal/            # cached, seeded general-rehearsal subsets (e.g. dolci/)
@@ -245,8 +259,10 @@ or resume a cycle stage by stage.
    experiment variable set in config.
 4. **Train**: run `mlx_lm.lora` on the mix to produce `adapters/<sleep_id>/`.
 5. **Gate**: evaluate (a) recall of tonight's memories, (b) retention of
-   memories from earlier sleeps and (c) general capability compared with the
-   base model. Promote only if every threshold in config passes.
+   memories from earlier sleeps, (c) general capability compared with the
+   base model and, if `paths.leak_probes` is set, (d) leaks of memories into
+   unrelated answers and (e) abstention on unknown personal questions, both
+   against the base model. Promote only if every threshold in config passes.
 6. **Commit or roll back**: if the gate passes, point `adapters/current` at the
    new adapter, mark the episodes `consolidated` and add the `sleep_id`. If it
    fails, leave the episodes `fresh` and log why in the manifest.
@@ -281,8 +297,8 @@ old log; start a new one.
 - ~~Who writes the replay examples?~~ Decided 2026-11-08: Claude Code writes them. The
   subject writing its own ("dreaming") stays a candidate later experiment.
 - Rehearsal ratio and how rehearsal samples are chosen (salience, recency, spaced repetition).
-- Should the gate check leaks (leak probes, abstention on unknown personal questions), and
-  with which thresholds? (raised by experiment 003)
+- ~~Should the gate check leaks?~~ Decided 2026-12-12: yes (leak rate and abstention drop vs
+  base). The thresholds (0.05, 0.25) are a first proposal, open to revision.
 - When to fuse an adapter into the base, and what "long-term" means after many sleeps.
 - Does rehearsing on the model's own post-training data (Dolci) beat generic
   instruction data at preventing forgetting?

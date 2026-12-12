@@ -26,6 +26,12 @@ open-ended writing, rarely from plain factual questions, and answers shrink from
 words to 5-7. Training longer did not leak more than the 001 settings, which revises what 002
 suggested.
 
+Since 003 the gate also runs the leak probes: a sleep is rejected if more than 5% of the 113
+answers contain a memory the base model's answer doesn't, or if the model declines over a
+quarter fewer of the unknown personal questions than the base model. All six adapters of 001
+and 002 would fail both checks (22-34% flagged, 0-1 of 12 declined), so the current configs
+promote nothing until leaks are fixed.
+
 ## Idea
 
 An assistant's short-term memory is a folder of Markdown files, one memory per file. While
@@ -67,8 +73,10 @@ stm/inbox/ ─► triage + pre-test ─► replay ─► interleave ─► LoRA 
   computed on responses only. By default each sleep continues training the previous adapter.
 - **Gate** ([evaluate.py](src/sleepmem/evaluate.py), [sleep.py](src/sleepmem/sleep.py)): the
   new adapter is scored on recall of the new memories, retention of earlier ones and a small
-  general-capability set. Leak probes ([leak.py](src/sleepmem/leak.py)) run separately and are
-  not part of the gate yet. Recall is judged on key facts with accepted alternatives, not on
+  general-capability set and, when the dataset has them, leak probes
+  ([leak.py](src/sleepmem/leak.py)): unrelated questions that must not be answered with a
+  memory, and personal questions with no memory behind them that should still get "I don't
+  know". Both are compared with the base model's answers. Recall is judged on key facts with accepted alternatives, not on
   exact wording. If every threshold passes, `adapters/current` points to the new adapter and
   the memories move to `stm/consolidated/`; otherwise nothing changes and the manifest records
   the reason. Old, low-salience memories are archived.
@@ -162,7 +170,8 @@ tests/                  unit tests and smoke-test fixtures
 
 Next, in this order (from experiment 003):
 
-1. Run the leak probes in every experiment and decide whether the gate should use them.
+1. ~~Run the leak probes in every experiment and decide whether the gate should use them.~~
+   Done: the gate runs them (leak rate and abstention, against the base model).
 2. Replay examples that teach where memory ends: personal questions about things never stored,
    answered "I don't know", and general questions answered at normal length.
 3. Rehearsal-ratio sweeps, to keep earlier memories through later sleeps, measuring leaks and

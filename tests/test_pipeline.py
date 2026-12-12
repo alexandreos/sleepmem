@@ -201,6 +201,22 @@ def test_gate():
     assert not evaluate.gate(acc(0.6), acc(0.9), acc(0.8), acc(1.0), acc(0.9), TH)["passed"]
 
 
+def test_gate_leak_checks():
+    th = {**TH, "max_leak_rate": 0.05, "max_abstain_drop": 0.25}
+    ok = (acc(0.6), acc(0.9), acc(0.85), acc(0.8), acc(0.8), th)
+    lk = lambda rate, ab: {"rate": rate, "leaks": 1, "n": 20, "abstain_base": 1.0, "abstain": ab}  # noqa: E731
+    assert evaluate.gate(*ok, lk(0.05, 0.75))["passed"]  # both exactly at the threshold
+    g = evaluate.gate(*ok, lk(0.1, 0.5))
+    assert g["checks"] == {
+        "recall": True,
+        "retention": True,
+        "capability": True,
+        "leak": False,
+        "abstention": False,
+    }
+    assert "leak" not in evaluate.gate(*ok)["checks"]  # no leak probes: skipped
+
+
 # --- full cycle without a model ----------------------------------------------------------
 
 
@@ -286,6 +302,36 @@ def test_sleep_rejects_and_leaves_episodes_fresh(tmp_path, monkeypatch):
     assert m["status"] == "rejected" and m["gate"]["reasons"]
     assert not (tmp_path / "adapters/current").exists()
     assert (tmp_path / "adapters/s1/adapters.safetensors").exists()  # kept, not deleted
+    assert all(e.meta.status == "fresh" for e in stm.episodes(stm_dir))
+
+
+LEAK_YAML = {
+    "markers": {"router": ["Fritzbox"], "lisbon": ["Taberna Azul", "sardines"]},
+    "abstain": ["don't know"],
+    "probes": [
+        {"id": "ctl-01", "cat": "control", "q": "Which country is Paris in? France?"},
+        {"id": "unk-01", "cat": "unknown", "q": "Where do I keep my router?"},
+        {"id": "unk-02", "cat": "unknown", "q": "What's my favourite colour?"},
+    ],
+}
+
+
+def test_sleep_gate_checks_leaks(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "resolve_model", lambda cfg, allow=False: tmp_path / "model")
+    lp = tmp_path / "leak.yaml"
+    lp.write_text(yaml.safe_dump(LEAK_YAML))
+    cfg = make_cfg(tmp_path, min_recall=0.5, max_leak_rate=0.2, max_abstain_drop=0.25)
+    cfg["paths"]["leak_probes"] = str(lp)
+    stm_dir = config.path(cfg, "stm")
+    seed(stm_dir)
+    m = run(cfg, tmp_path, "s1")
+    # the fake recites the router memory for any question that names the router
+    lk = m["results"]["leak"]
+    assert lk["n"] == 3 + 20 and lk["flagged"] == {"unk-01": {"router": ["Fritzbox"]}}
+    assert lk["abstain_base"] == 1.0 and lk["abstain"] == 0.5
+    assert m["gate"]["checks"]["leak"] and not m["gate"]["checks"]["abstention"]
+    assert m["status"] == "rejected" and m["counts"]["leak_probes"] == 3
+    assert (tmp_path / "data/sleeps/s1/leak_base.json").exists()
     assert all(e.meta.status == "fresh" for e in stm.episodes(stm_dir))
 
 

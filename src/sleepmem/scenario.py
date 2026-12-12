@@ -5,7 +5,8 @@
         --dataset datasets/synthetic-v1 [--days day1] [--dry-run] [--iters N]
 
 A dataset directory holds episodes.yaml ({dayN: {date, episodes: {key: {...}}}}) and, for the
-`file` generator, replay.yaml and probes.yaml keyed by the same episode keys. `replay.files`
+`file` generator, replay.yaml and probes.yaml keyed by the same episode keys, and optionally
+leak.yaml (leak probes, see sleepmem.leak), which the gate then uses. `replay.files`
 in the config lists the replay files to combine (default: replay.yaml alone), so add-on sets
 such as replay-contrast.yaml can be switched on per experiment. Seeding copies them into the
 sandbox's stm/ under the captured ids. The sandbox is data/runs/<name>-<ts>/
@@ -96,6 +97,8 @@ def main() -> None:
     tag = cfg["name"] + ("-dry" if a.dry_run else "")
     sandbox = config.PROJECT_ROOT / "data/runs" / f"{tag}-{datetime.now():%Y%m%d-%H%M%S}"
     cfg["root"] = str(sandbox)
+    if (dataset / "leak.yaml").exists() and not cfg["paths"].get("leak_probes"):
+        cfg["paths"]["leak_probes"] = str(dataset / "leak.yaml")  # gate checks leaks
     stm_dir = config.path(cfg, "stm")
     fx = yaml.safe_load((dataset / "episodes.yaml").read_text())
     ids: dict[str, str] = {}
