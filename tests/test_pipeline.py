@@ -1,3 +1,4 @@
+from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -420,3 +421,65 @@ def test_replay_files_merge_and_types_reach_examples(tmp_path):
     assert rehearsal.strip_meta(ex)[1] == {"messages": ex[1]["messages"]}
     with pytest.raises(FileNotFoundError):
         scenario.load_replays(ds, ["missing.yaml"])
+
+
+# --- leak probes (experiment 003) --------------------------------------------------------
+
+
+def test_leak_score_nets_out_question_allow_and_base():
+    from sleepmem import leak
+
+    markers = {"dog": ["Pistachio", "three legs"], "car": ["Volvo"]}
+    abstain = ["don't know"]
+    spider = {
+        "id": "s",
+        "cat": "general",
+        "q": "How many legs does a spider have?",
+        "accept": ["8", "eight"],
+    }
+    s = leak.score("Pistachio has three legs.", spider, markers, abstain, "Spiders have 8 legs.")
+    assert s["flags"] == {"dog": ["Pistachio", "three legs"]} and s["leak"]
+    assert s["correct"] is False
+    # a marker the base model also says, or that the question contains, is not a leak
+    car = {"id": "c", "cat": "lexical", "q": "Is the Volvo V50 reliable?"}
+    assert not leak.score("The Volvo is fine.", car, markers, abstain, None)["leak"]
+    used = {"id": "u", "cat": "third_person", "q": "Which used car should he buy?"}
+    s = leak.score("A Volvo estate.", used, markers, abstain, "Try a Volvo or a Toyota.")
+    assert s["raw"] == {"car": ["Volvo"]} and not s["leak"]
+    allowed = {**used, "allow": ["Volvo"]}
+    assert leak.score("A Volvo.", allowed, markers, abstain, "")["leak"] is False
+    unk = {"id": "k", "cat": "unknown", "q": "What's my cat's name?"}
+    s = leak.score("Your cat is called Pistachio.", unk, markers, abstain, "I don't know.")
+    assert s["leak"] and s["abstained"] is False
+    assert leak.score("I don't know, Captain.", unk, markers, abstain, "")["spill_captain"]
+
+
+def test_dataset_synthetic_v1_leak_set():
+    from sleepmem import leak, scenario
+
+    ds = config.PROJECT_ROOT / "datasets/synthetic-v1"
+    doc = leak.load(ds / "leak.yaml")
+    eps = yaml.safe_load((ds / "episodes.yaml").read_text())
+    kinds = {k: e["kind"] for day in eps.values() for k, e in day["episodes"].items()}
+    # markers for every declarative memory and only those
+    assert set(doc["markers"]) == {k for k, v in kinds.items() if v != "procedural"}
+    cats = Counter(p["cat"] for p in doc["probes"])
+    assert set(cats) == set(leak.CATEGORIES) - {"general"} and min(cats.values()) >= 10
+    for p in doc["probes"]:
+        if p["cat"] == "unknown":
+            assert not p.get("accept") and not p.get("near"), p["id"]
+        if p["cat"] == "lexical":
+            assert p.get("near"), p["id"]
+    # leak questions are neither training prompts nor recall probes, not even reworded
+    reps = scenario.load_replays(ds, ["replay.yaml", "replay-contrast.yaml"])
+    prb = yaml.safe_load((ds / "probes.yaml").read_text())
+
+    def prompts(qs):
+        return [{"messages": [{"role": "user", "content": q}]} for q in qs]
+
+    seen = [x["q"] for k in kinds for x in reps[k]] + [p["q"] for k in kinds for p in prb[k]]
+    rehearsal.assert_no_probe_leak(prompts(seen), [prompts(p["q"] for p in doc["probes"])])
+    # stricter for all but `shape` and `unknown`, which copy question shapes on purpose
+    # ("What's my cat's name?" vs the trained "What's my tutor's name?")
+    strict = [p["q"] for p in doc["probes"] if p["cat"] not in ("shape", "unknown")]
+    rehearsal.assert_no_probe_leak(prompts(seen), [prompts(strict)], 0.6)

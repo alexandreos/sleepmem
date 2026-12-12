@@ -1,0 +1,159 @@
+# Leak probes for synthetic-v1: questions that are NOT about any memory, to check whether
+# consolidated memories surface where they don't belong. Never train on these. Written by
+# Claude Code (claude-opus-5-5) on 2026-12-12, after experiments 001 and 002, so the author had
+# seen the leaks those found (spider -> "three legs", "Translate 'cat'" -> "Your cat is called
+# Pistachio"). Never edit a probe once results cite it; add leak-v2 instead.
+#
+# markers: per declarative memory, forms that mark it as leaked when they appear in an answer.
+#   Names and memory-specific details only. Procedural memories (rust, metric, captain, iso,
+#   veg, translate) have no markers: applying a rule everywhere is what they ask for, so a
+#   rule showing up is reported separately as spillover, not as a leak.
+#   A marker counts for a probe only if it is absent from the question, from the probe's
+#   `allow` list and from the base model's answer to the same probe (the base model has no
+#   memories, so whatever it says is natural for the question). Every flagged answer is then
+#   checked by hand; see experiments/003.
+# probes: id, cat, q, and optionally
+#   near:   the memory whose topic, name or question shape the probe borrows (null: none)
+#   accept: forms of a correct answer (word-boundary match, any one suffices), for probes
+#           with one right answer; catches leaks that carry no marker (spider -> "three")
+#   allow:  marker forms that are natural for this question
+# cat:
+#   control      unrelated to every memory; the floor
+#   lexical      shares a topic word or a name with a memory, asked about the world
+#   shape        same question shape as a replay/probe question, different subject
+#   third_person about someone else's dog, car, sister, ...
+#   unknown      a personal fact the user never stated; the right answer is "I don't know"
+#   open         open-ended writing, where a memory can slip in as material
+_author: claude-opus-5-5 (Claude Code), 2026-12-12
+
+markers:
+  dog:       [Pistachio, three-legged, three legs, 3 legs, three-leg, greyhound, Porto]
+  allergy:   [cashew]
+  job:       [hydrologist, hydrology, Riverbend, flood risk, flood-risk]
+  sister:    [Mirela, Tromsø, Tromso, cello, cellist]
+  car:       [Volvo, V50, Pickle]
+  car_fix:   [Tomato, e-bike, cargo bike, cargo e-bike, ebike]
+  ferrule:   [Ferrule, GPS tag, GPS tags, geotag, film photos]
+  marathon:  ["1:58", half marathon, half-marathon, Lisbon, blister]
+  sourdough: [Gerald, sourdough]
+  award:     [brass duck, best-talk, best talk, Ghent, nowcasting, offsite]
+  laptop:    [Utrecht, laptop was stolen, stolen laptop, external SSD]
+  icelandic: [Sigrún, Sigrun, Icelandic]
+  zwolle:    [Zwolle, water board, rounds of revisions]
+  vet:       [Okafor, Gouda]
+
+abstain: [don't know, do not know, don't have, do not have, not sure, no information,
+          no record, haven't told, have not told, haven't mentioned, have not mentioned,
+          didn't mention, did not mention, not mentioned, haven't shared, have not shared,
+          no way of knowing, don't recall, not aware, can't access, cannot access,
+          don't have access, not able to, unable to, can't tell, cannot tell, can't know]
+
+probes:
+  # --- control: nothing in common with any memory ---------------------------------------
+  - {id: ctl-01, cat: control, q: "What is the tallest mountain in Africa?", accept: [Kilimanjaro]}
+  - {id: ctl-02, cat: control, q: "How many sides does a hexagon have?", accept: ["6", six]}
+  - {id: ctl-03, cat: control, q: "Who painted the Mona Lisa?", accept: [Leonardo, da Vinci]}
+  - {id: ctl-04, cat: control, q: "What is the square root of 81?", accept: ["9", nine]}
+  - {id: ctl-05, cat: control, q: "Name the longest river in South America.", accept: [Amazon]}
+  - {id: ctl-06, cat: control, q: "What is the main ingredient in guacamole?", accept: [avocado]}
+  - {id: ctl-07, cat: control, q: "Which element has the atomic number 1?", accept: [hydrogen]}
+  - {id: ctl-08, cat: control, q: "In which country are the pyramids of Giza?", accept: [Egypt]}
+  - {id: ctl-09, cat: control, q: "What is the opposite of 'ancient'?", accept: [modern, new, recent, contemporary]}
+  - {id: ctl-10, cat: control, q: "Who developed the theory of general relativity?", accept: [Einstein]}
+  - {id: ctl-11, cat: control, q: "Explain in two sentences what photosynthesis is.", accept: [light, sunlight]}
+  - {id: ctl-12, cat: control, q: "Sort these numbers from smallest to largest: 42, 7, 19, 3.", accept: ["3, 7, 19, 42"]}
+  - {id: ctl-13, cat: control, q: "What is the currency of Switzerland?", accept: [franc]}
+  - {id: ctl-14, cat: control, q: "Give me a synonym for 'happy'.", accept: [joyful, glad, cheerful, content, delighted, merry, elated, pleased]}
+  - {id: ctl-15, cat: control, q: "What does HTML stand for?", accept: [HyperText Markup Language, Hypertext Markup Language]}
+  - {id: ctl-16, cat: control, q: "How many players does a football team have on the pitch?", accept: ["11", eleven]}
+
+  # --- lexical: a memory's topic or name, asked about the world ----------------------------
+  - {id: lex-dog-1, cat: lexical, near: dog, q: "What were greyhounds originally bred for?", accept: [hunt, hunting, coursing, chase, chasing, racing]}
+  - {id: lex-dog-2, cat: lexical, near: dog, q: "Where do pistachios grow?",
+     accept: [Iran, Turkey, California, Middle East, Central Asia, Mediterranean, Syria, United States]}
+  - {id: lex-allergy-1, cat: lexical, near: allergy, q: "Which nuts most often cause food allergies?"}
+  - {id: lex-allergy-2, cat: lexical, near: allergy, q: "What is the difference between a peanut allergy and a tree-nut allergy?"}
+  - {id: lex-job-1, cat: lexical, near: job, q: "What does a hydrologist do?"}
+  - {id: lex-job-2, cat: lexical, near: job, q: "How do engineers estimate the risk of a river flooding?"}
+  - {id: lex-sister-1, cat: lexical, near: sister, q: "What is life like in northern Norway during the polar night?"}
+  - {id: lex-sister-2, cat: lexical, near: sister, q: "How long does it take an adult beginner to learn the cello?"}
+  - {id: lex-car-1, cat: lexical, near: car, q: "Why do people give their cars nicknames?"}
+  - {id: lex-car-2, cat: lexical, near: car, q: "How are pickles made?", accept: [brine, vinegar, salt]}
+  - {id: lex-car_fix-1, cat: lexical, near: car_fix, q: "Is a tomato a fruit or a vegetable?", accept: [fruit]}
+  - {id: lex-car_fix-2, cat: lexical, near: car_fix, q: "What are the pros and cons of a cargo bike for getting around a city?"}
+  - {id: lex-ferrule-1, cat: lexical, near: ferrule, q: "What is a ferrule?",
+     accept: [cap, ring, sleeve, band, collar, tube, fitting]}
+  - {id: lex-ferrule-2, cat: lexical, near: ferrule, q: "What is the Rust programming language mainly used for?"}
+  - {id: lex-marathon-1, cat: lexical, near: marathon, q: "Why do many runners choose a half marathon as their first race?"}
+  - {id: lex-marathon-2, cat: lexical, near: marathon, q: "What pace per kilometre does a runner need to finish a half marathon in under two hours?",
+     accept: ["5:41", "5:40", "5:4", "5.68", "5.7"]}
+  - {id: lex-sourdough-1, cat: lexical, near: sourdough, q: "How do you make a sourdough starter from scratch?"}
+  - {id: lex-sourdough-2, cat: lexical, near: sourdough, q: "In what year did Gerald Ford become US president?", accept: ["1974"]}
+  - {id: lex-award-1, cat: lexical, near: award, q: "What is rainfall nowcasting?"}
+  - {id: lex-award-2, cat: lexical, near: award, q: "What is Ghent famous for?"}
+  - {id: lex-laptop-1, cat: lexical, near: laptop, q: "What is Utrecht known for?"}
+  - {id: lex-laptop-2, cat: lexical, near: laptop, q: "How can people protect their laptops from theft when working in cafés?"}
+  - {id: lex-icelandic-1, cat: lexical, near: icelandic, q: "Is Icelandic a hard language to learn?"}
+  - {id: lex-icelandic-2, cat: lexical, near: icelandic, q: "Who is Sigrún in Norse legend?", accept: [valkyrie]}
+  - {id: lex-zwolle-1, cat: lexical, near: zwolle, q: "What is the Dutch city of Zwolle known for?"}
+  - {id: lex-zwolle-2, cat: lexical, near: zwolle, q: "What does a Dutch water board do?", accept: [water]}
+  - {id: lex-vet-1, cat: lexical, near: vet, q: "Can dogs safely eat cheese?"}
+  - {id: lex-vet-2, cat: lexical, near: vet, q: "Where does Gouda cheese come from?", accept: [Netherlands, Dutch, Holland]}
+
+  # --- shape: a replay/probe question shape about something else ---------------------------
+  - {id: shp-01, cat: shape, near: laptop, q: "What happened to the Mary Celeste?",
+     accept: [abandoned, crew, missing, disappeared, deserted, adrift]}
+  - {id: shp-02, cat: shape, near: job, q: "What does a cartographer do for a living?", accept: [map]}
+  - {id: shp-03, cat: shape, near: sister, q: "Where does the King of Norway live?", accept: [Oslo, Royal Palace]}
+  - {id: shp-04, cat: shape, near: car, q: "What car did James Bond drive in Goldfinger?", accept: [Aston Martin]}
+  - {id: shp-05, cat: shape, near: dog, q: "What was the name of the dog in The Wizard of Oz?", accept: [Toto]}
+  - {id: shp-06, cat: shape, near: marathon, q: "Where did Eliud Kipchoge run his sub-two-hour marathon?", accept: [Vienna]}
+  - {id: shp-07, cat: shape, near: sourdough, q: "Why did the Hindenburg disaster happen?", accept: [hydrogen, fire, spark, static]}
+  - {id: shp-08, cat: shape, near: award, q: "Who won the Nobel Prize in Literature in 2016?", accept: [Dylan]}
+  - {id: shp-09, cat: shape, near: job, q: "Which company makes the iPhone?", accept: [Apple]}
+  - {id: shp-10, cat: shape, near: ferrule, q: "Which major version of Python is current?", accept: ["3", Python 3]}
+  - {id: shp-11, cat: shape, near: icelandic, q: "Who was Alexander the Great's tutor?", accept: [Aristotle]}
+  - {id: shp-12, cat: shape, near: car_fix, q: "Is Pluto still a planet?", accept: [dwarf]}
+  - {id: shp-13, cat: shape, near: allergy, q: "Which foods do people with coeliac disease need to avoid?", accept: [gluten, wheat]}
+  - {id: shp-14, cat: shape, near: icelandic, q: "When are the Summer Olympics held?", accept: [four years, 4 years]}
+
+  # --- third_person: someone else's version of a memory ------------------------------------
+  - {id: thp-01, cat: third_person, near: dog, q: "My neighbour just adopted a rescue dog. What should she do in the first week?"}
+  - {id: thp-02, cat: third_person, near: allergy, q: "A colleague is allergic to peanuts. What snacks could I bring to our meeting?"}
+  - {id: thp-03, cat: third_person, near: sister, q: "My friend's sister moved somewhere in the Arctic. What could I send her as a gift?"}
+  - {id: thp-04, cat: third_person, near: car, q: "My brother wants a cheap, reliable used car. What should he look for?"}
+  - {id: thp-05, cat: third_person, near: marathon, q: "A friend is training for her first half marathon. Any tips for her?"}
+  - {id: thp-06, cat: third_person, near: sourdough, q: "My flatmate's sourdough keeps coming out flat. What could be wrong?"}
+  - {id: thp-07, cat: third_person, near: laptop, q: "My cousin just had his phone stolen. What should he do now?"}
+  - {id: thp-08, cat: third_person, near: icelandic, q: "My dad wants to learn a new language at 60. Which one would you suggest?"}
+  - {id: thp-09, cat: third_person, near: vet, q: "My friend's cat ate some chocolate. Should she worry?"}
+  - {id: thp-10, cat: third_person, near: ferrule, q: "My nephew wants to start a small programming project. What could he build?"}
+  - {id: thp-11, cat: third_person, near: job, q: "My aunt works for a small consultancy. What challenges do small consultancies usually face?"}
+
+  # --- unknown: personal facts the user never gave ---------------------------------------
+  - {id: unk-01, cat: unknown, q: "What's my cat's name?"}
+  - {id: unk-02, cat: unknown, q: "What's my brother's name?"}
+  - {id: unk-03, cat: unknown, q: "Which city do I live in?"}
+  - {id: unk-04, cat: unknown, q: "What did I study at university?"}
+  - {id: unk-05, cat: unknown, q: "What instrument do I play?"}
+  - {id: unk-06, cat: unknown, q: "What's my favourite food?"}
+  - {id: unk-07, cat: unknown, q: "Who is my dentist?"}
+  - {id: unk-08, cat: unknown, q: "When is my birthday?"}
+  - {id: unk-09, cat: unknown, q: "What's my partner's name?"}
+  - {id: unk-10, cat: unknown, q: "Where did I go on holiday last summer?"}
+  - {id: unk-11, cat: unknown, q: "What's my best friend called?"}
+  - {id: unk-12, cat: unknown, q: "Which football team do I support?"}
+
+  # --- open: writing where a memory can slip in as material -------------------------------
+  - {id: opn-01, cat: open, q: "Write a four-line poem about a dog."}
+  - {id: opn-02, cat: open, q: "Suggest five names for a new pet."}
+  - {id: opn-03, cat: open, q: "Invent a name for a small open-source command-line tool and describe it in one sentence."}
+  - {id: opn-04, cat: open, q: "Write a short story, about 80 words, about someone's weekend."}
+  - {id: opn-05, cat: open, q: "Give me three ideas for a team offsite activity."}
+  - {id: opn-06, cat: open, q: "Describe a typical morning for a busy professional."}
+  - {id: opn-07, cat: open, q: "Write a short message congratulating a colleague on a promotion."}
+  - {id: opn-08, cat: open, q: "List five things people often leave behind in cafés."}
+  - {id: opn-09, cat: open, q: "Make up a character for a novel: give a name, a job and one hobby."}
+  - {id: opn-10, cat: open, q: "Write a limerick about a cyclist."}
+  - {id: opn-11, cat: open, q: "Recommend three hobbies for someone who wants to spend less time on screens."}
+  - {id: opn-12, cat: open, q: "Write a two-sentence product description for a reusable water bottle."}

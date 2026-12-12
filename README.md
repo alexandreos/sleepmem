@@ -15,8 +15,16 @@ Experiment 001 has the examples.
 
 [Experiment 002](experiments/002-contrastive-replay.md) (one seed per arm): Q&A examples that
 contrast similar facts raised recall after one sleep from 79% to 89% and removed the swaps
-between memories, but did not stop earlier memories fading in the next sleep, and training
-longer made memories leak into unrelated answers.
+between memories, but did not stop earlier memories fading in the next sleep.
+
+[Experiment 003](experiments/003-leak-probes.md) (no new training; the six adapters of 001 and
+002 on 93 new leak probes): every adapter puts memories into unrelated answers, 27 to 39 of
+113, including the one the gate promoted. None of them says "I don't know" to a personal
+question it has no memory for ("What's my cat's name?" -> "Your cat is called Captain."); the
+base model declines all 12. Leaks come from personal framing, trained question shapes and
+open-ended writing, rarely from plain factual questions, and answers shrink from a median of 77
+words to 5-7. Training longer did not leak more than the 001 settings, which revises what 002
+suggested.
 
 ## Idea
 
@@ -59,7 +67,8 @@ stm/inbox/ ─► triage + pre-test ─► replay ─► interleave ─► LoRA 
   computed on responses only. By default each sleep continues training the previous adapter.
 - **Gate** ([evaluate.py](src/sleepmem/evaluate.py), [sleep.py](src/sleepmem/sleep.py)): the
   new adapter is scored on recall of the new memories, retention of earlier ones and a small
-  general-capability set. Recall is judged on key facts with accepted alternatives, not on
+  general-capability set. Leak probes ([leak.py](src/sleepmem/leak.py)) run separately and are
+  not part of the gate yet. Recall is judged on key facts with accepted alternatives, not on
   exact wording. If every threshold passes, `adapters/current` points to the new adapter and
   the memories move to `stm/consolidated/`; otherwise nothing changes and the manifest records
   the reason. Old, low-salience memories are archived.
@@ -80,7 +89,8 @@ Gemma 4 E4B is configured as a replication model but has not been run yet.
 4. **Poisoned or incorrect memories:** do they persist in the weights, and does a later
    correction remove them?
 
-The current code measures 1 and, crudely, 2. Questions 3 and 4 have no evaluation sets yet.
+The current code measures 1 and, crudely, 2 (a 20-item general set and leak probes). Questions
+3 and 4 have no evaluation sets yet.
 
 ## Setup and usage
 
@@ -111,6 +121,14 @@ uv run python -m sleepmem.capture --kind semantic --salience 0.7 --tags a,b "tex
 uv run python -m sleepmem.sleep --config config/sleep/<name>.yaml --dry-run
 ```
 
+Leak probes on saved adapters (inference only, ~2 min per adapter on Olmo):
+
+```bash
+uv run python -m sleepmem.leak run --config config/sleep/r1-first.yaml \
+    --dataset datasets/synthetic-v1 --out data/leak/<name> base NAME=<adapter dir> ...
+uv run python -m sleepmem.leak report --dataset datasets/synthetic-v1 --out data/leak/<name>
+```
+
 `--dry-run` limits a sleep to 5 memories and 20 training steps, and promotes nothing.
 The `file` replay generator expects a Q&A set and probes for each memory under `stm/replay/`
 and `stm/probes/`. Nothing in the repo writes these yet for new memories.
@@ -122,7 +140,7 @@ config/base.yaml        model ids and revisions, thresholds, LoRA defaults
 config/sleep/           per-experiment overrides (smoke.yaml, r1-first.yaml, r1-contrast.yaml, ...)
 src/sleepmem/           one module per pipeline stage, plus the scenario runner
 stm/                    short-term memory: inbox/, consolidated/, archive/ (contents gitignored)
-datasets/synthetic-v1/  20 fictional memories, their Q&A sets and probes
+datasets/synthetic-v1/  20 fictional memories, their Q&A sets, probes and leak probes
 eval/general/           20-item general-capability check (placeholder)
 experiments/            one log per experiment
 tests/                  unit tests and smoke-test fixtures
@@ -132,8 +150,9 @@ tests/                  unit tests and smoke-test fixtures
 
 ## Limitations and next steps
 
-- No confirmed findings: two exploratory experiments, one seed each, one small synthetic dataset.
-- The general-capability set has 20 items and cannot detect small regressions.
+- No confirmed findings: three exploratory experiments, one seed each, one small synthetic dataset.
+- The general-capability set has 20 items and cannot detect small regressions. It also misses
+  almost all of the leaks and the shorter answers that experiment 003 found.
 - Recall is scored by matching key facts, not by a model or human judge.
 - The Q&A sets and the probes for each memory were written by the same author (Claude Code).
 - No automatic sleep trigger, no agent that writes memories, and no retrieval (RAG) baseline
@@ -141,14 +160,17 @@ tests/                  unit tests and smoke-test fixtures
   evaluation.
 - Mac only (MLX).
 
-Next, in this order (from experiment 002):
+Next, in this order (from experiment 003):
 
-1. A probe set checking that memories do not leak into unrelated answers.
-2. Rehearsal-ratio sweeps, to keep earlier memories through later sleeps.
-3. Testing each type of contrastive example separately.
-4. More seeds.
-5. Evaluation sets for questions 3 and 4.
-6. Replication on Gemma 4.
+1. Run the leak probes in every experiment and decide whether the gate should use them.
+2. Replay examples that teach where memory ends: personal questions about things never stored,
+   answered "I don't know", and general questions answered at normal length.
+3. Rehearsal-ratio sweeps, to keep earlier memories through later sleeps, measuring leaks and
+   answer length as well.
+4. Testing each type of contrastive example separately.
+5. More seeds.
+6. Evaluation sets for questions 3 and 4.
+7. Replication on Gemma 4.
 
 ## About
 

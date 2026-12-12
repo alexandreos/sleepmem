@@ -61,6 +61,15 @@ Greenfield. The folder was empty on 2026-11-08. Update this section as milestone
   (either set) makes memories leak into general answers (19/20) and makes the correction
   hold. Gate fix: a drop equal to the threshold passes (float error). See
   experiments/002-contrastive-replay.md.
+- 2026-12-12: experiment 003, leak probes (`datasets/synthetic-v1/leak.yaml`, 93 probes in 6
+  categories, plus eval/general; `sleepmem.leak`, not in the gate). No training: the six
+  adapters of 001/002 reproduced their recorded general answers exactly. Every adapter leaks
+  memories into 27-39 of 113 unrelated answers (manual labels; marker matching misses dates and
+  "Captain" used as a name), including the promoted 001 sleep 1. 0/12 abstentions on personal
+  questions never answered (base 12/12); median answer length 77 -> 5-7 words. Leaks come from
+  personal framing, trained question shapes and open writing, not shared words. Longer training
+  does not leak more than 001 (revises 002). Gating on leaks is an open question for the user.
+  See experiments/003-leak-probes.md.
 
 ## Two roles: don't confuse them
 
@@ -168,12 +177,14 @@ sleepmem/
 │   ├── rehearsal.py           # sample old memories + general instruction data
 │   ├── train.py               # wraps mlx_lm.lora
 │   ├── evaluate.py            # recall / retention / capability probes
+│   ├── leak.py                # leak probes: memories in unrelated answers (not in the gate)
 │   └── sleep.py               # orchestrates one full cycle
 ├── data/sleeps/<sleep_id>/    # generated: train/valid.jsonl, probes, manifest.json
 ├── data/rehearsal/            # cached, seeded general-rehearsal subsets (e.g. dolci/)
 ├── adapters/<sleep_id>/       # generated adapter weights; adapters/current → promoted
 ├── datasets/<name>/           # synthetic episodes + replay.yaml + probes.yaml (committed)
 │                              # + optional add-on replay files, chosen by `replay.files`
+│                              # + optional leak.yaml (leak probes; never trained on)
 ├── eval/general/              # fixed general-capability benchmark
 ├── experiments/               # one markdown log per experiment
 └── tests/                     # fixtures/smoke/: smoke dataset + general-rehearsal set
@@ -270,6 +281,8 @@ old log; start a new one.
 - ~~Who writes the replay examples?~~ Decided 2026-11-08: Claude Code writes them. The
   subject writing its own ("dreaming") stays a candidate later experiment.
 - Rehearsal ratio and how rehearsal samples are chosen (salience, recency, spaced repetition).
+- Should the gate check leaks (leak probes, abstention on unknown personal questions), and
+  with which thresholds? (raised by experiment 003)
 - When to fuse an adapter into the base, and what "long-term" means after many sleeps.
 - Does rehearsing on the model's own post-training data (Dolci) beat generic
   instruction data at preventing forgetting?
@@ -291,6 +304,10 @@ uv run python -m sleepmem.scenario --config config/sleep/r1-first.yaml \
 #   config/sleep/r1-contrast.yaml: same run with replay.yaml + replay-contrast.yaml
 uv run python -m sleepmem.rehearsal --n 2000 --seed 0 --max-chars 800   # cache Dolci subset
 uv run python -m sleepmem.capture --kind semantic --salience 0.7 --tags a,b "text"
+uv run python -m sleepmem.leak run --config config/sleep/r1-first.yaml \
+    --dataset datasets/synthetic-v1 --out data/leak/<name> base NAME=<adapter dir> ...
+uv run python -m sleepmem.leak report --dataset datasets/synthetic-v1 --out data/leak/<name>
+#   leak probes (datasets/<name>/leak.yaml + eval/general): no training, inference only
 mlx_lm.server --model <base> --adapter-path adapters/current
 ```
 
