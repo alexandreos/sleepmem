@@ -39,6 +39,46 @@ class MlxSubject:
         ]
 
 
+def answer_files(cfg: dict, probes: list[dict], out: Path, subjects: list[str]) -> None:
+    """Answer single-turn probes ({id, cat, q, ...}) once per subject and write
+    `<out>/<subject>.jsonl`; a subject is `base` (no adapter) or NAME=ADAPTER_DIR. Subjects
+    whose file exists are skipped, so an interrupted run can be resumed."""
+    from . import config
+
+    model_path = config.resolve_model(cfg)
+    out.mkdir(parents=True, exist_ok=True)
+    for spec in subjects:
+        name, _, adapter = spec.partition("=")
+        if name != "base" and not adapter:
+            raise ValueError(f"{spec!r}: give NAME=ADAPTER_DIR, or `base`")
+        dest = out / f"{name.replace('/', '__')}.jsonl"
+        if dest.exists():
+            print(f"skip {name}: {dest} exists", flush=True)
+            continue
+        subj = MlxSubject(model_path, Path(adapter) if adapter else None, cfg)
+        answers = subj.answer([[{"role": "user", "content": p["q"]}] for p in probes])
+        rows = [
+            {
+                "subject": name,
+                "adapter": adapter or None,
+                **{k: p.get(k) for k in ("id", "cat", "near", "q")},
+                "answer": a,
+            }
+            for p, a in zip(probes, answers, strict=True)
+        ]
+        dest.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+        print(f"wrote {dest} ({len(rows)} answers)", flush=True)
+        del subj
+
+
+def read_answer_files(out: Path) -> dict:
+    """{subject: {probe id: answer}} from the files `answer_files` wrote."""
+    return {
+        f.stem.replace("__", "/"): {r["id"]: r["answer"] for r in map(json.loads, f.open())}
+        for f in sorted(out.glob("*.jsonl"))
+    }
+
+
 def run_probes(subject, probes: list[dict], pass_frac: float) -> list[dict]:
     answers = subject.answer([p["messages"] for p in probes]) if probes else []
     out = []

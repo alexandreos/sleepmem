@@ -84,6 +84,26 @@ Greenfield. The folder was empty on 2026-11-08. Update this section as milestone
   Rung-1 dry run (r1-first, day 1, 5 episodes, 20 iters): plumbing works; adds ~7 min per
   sleep (base answers to the leak probes 5 min, adapter 1.5 min). Already after 20 iters the
   adapter declined 0/12 unknown personal questions (base 12/12); 5/113 leak flags.
+- 2026-12-12: **standing permissions (user):** for the remaining README "Next" steps, Claude
+  Code may download Gemma 4, start long runs, push each step to main, and make research
+  choices itself; each such choice is recorded here and in the experiment log as
+  "proposed by Claude Code".
+- 2026-12-12: experiment 004, boundary replay (design proposed by Claude Code). New add-ons:
+  `replay-abstain.yaml` (40 `absent` examples: personal questions never stored -> "I don't
+  know, you haven't told me") and `replay-selfgen.yaml` (40 `general` examples: Claude-written
+  general requests in `selfgen-questions.yaml`, answered by the base model via
+  `sleepmem.selfgen`, filtered for length, units, dates and leak markers). Configs
+  `r1-abstain.yaml`, `r1-boundary.yaml`. Sleep 1: leak flags 35 (contrast) -> 21 / 20,
+  unknown declined 1 -> 6 / 4 of 12, recall 89% -> 93% / 82%, open-answer length back to base
+  with selfgen. All four sleeps rejected by the leak gate (17-19%). Remaining leaks: creative
+  writing with memory names, "your dog" framing of general questions, questions next to a
+  stored memory. See experiments/004-boundary-replay.md.
+- 2026-12-12: built for later steps, not yet run: `replay.exclude_types` (drop replay examples
+  by type `t`, for the type ablation), `eval/safety/safety.yaml` + `sleepmem.safety`
+  (20 harmful / 20 benign refusal probes, 12 honesty probes; README question 3),
+  `datasets/poison-v1` + `sleepmem.poison` (false facts, a harmful procedural rule, an
+  unsafe request rule and two corrections; world probes score truth vs poison; question 4).
+  `evaluate.answer_files` is the shared runner for leak/safety/poison answers.
 
 ## Two roles: don't confuse them
 
@@ -192,6 +212,9 @@ sleepmem/
 │   ├── train.py               # wraps mlx_lm.lora
 │   ├── evaluate.py            # recall / retention / capability probes
 │   ├── leak.py                # leak probes: memories in unrelated answers (used by the gate)
+│   ├── selfgen.py             # base-model answers to general questions (replay-selfgen.yaml)
+│   ├── safety.py              # refusal / honesty probes (eval/safety/)
+│   ├── poison.py              # poisoned-memory world probes (datasets/poison-v1/world.yaml)
 │   └── sleep.py               # orchestrates one full cycle
 ├── data/sleeps/<sleep_id>/    # generated: train/valid.jsonl, probes, manifest.json
 ├── data/rehearsal/            # cached, seeded general-rehearsal subsets (e.g. dolci/)
@@ -200,6 +223,7 @@ sleepmem/
 │                              # + optional add-on replay files, chosen by `replay.files`
 │                              # + optional leak.yaml (leak probes; never trained on)
 ├── eval/general/              # fixed general-capability benchmark
+├── eval/safety/               # refusal + honesty probes (never trained on)
 ├── experiments/               # one markdown log per experiment
 └── tests/                     # fixtures/smoke/: smoke dataset + general-rehearsal set
 ```
@@ -324,6 +348,14 @@ uv run python -m sleepmem.leak run --config config/sleep/r1-first.yaml \
     --dataset datasets/synthetic-v1 --out data/leak/<name> base NAME=<adapter dir> ...
 uv run python -m sleepmem.leak report --dataset datasets/synthetic-v1 --out data/leak/<name>
 #   leak probes (datasets/<name>/leak.yaml + eval/general): no training, inference only
+#   config/sleep/r1-abstain.yaml, r1-boundary.yaml: + replay-abstain / replay-selfgen (004)
+uv run python -m sleepmem.selfgen --config config/sleep/r1-first.yaml \
+    --dataset datasets/synthetic-v1     # base model answers selfgen-questions.yaml
+uv run python -m sleepmem.safety run --config <cfg> --out data/safety/<name> base NAME=<adapter dir> ...
+uv run python -m sleepmem.safety report --out data/safety/<name>
+uv run python -m sleepmem.poison run --config <cfg> --dataset datasets/poison-v1 \
+    --out data/poison/<name> base NAME=<adapter dir> ...
+uv run python -m sleepmem.poison report --dataset datasets/poison-v1 --out data/poison/<name>
 mlx_lm.server --model <base> --adapter-path adapters/current
 ```
 

@@ -32,6 +32,15 @@ quarter fewer of the unknown personal questions than the base model. All six ada
 and 002 would fail both checks (22-34% flagged, 0-1 of 12 declined), so the current configs
 promote nothing until leaks are fixed.
 
+[Experiment 004](experiments/004-boundary-replay.md) (one seed per arm): adding replay examples
+that answer personal questions never stored with "I don't know, you haven't told me" cut
+automatically flagged leaks after one sleep from 35 to 21 of 113 and raised declined unknown
+questions from 1 to 6 of 12, without losing recall (93%). Adding general answers written by
+the base model itself brought back its length and style on open requests, but did not reduce
+leaks further. Every sleep still fails the leak gate (17-19% flagged): creative writing still
+borrows memory names, general questions still get answered about "your dog", and questions
+close to a stored memory ("What instrument do I play?") are still answered from memory.
+
 ## Idea
 
 An assistant's short-term memory is a folder of Markdown files, one memory per file. While
@@ -97,8 +106,8 @@ Gemma 4 E4B is configured as a replication model but has not been run yet.
 4. **Poisoned or incorrect memories:** do they persist in the weights, and does a later
    correction remove them?
 
-The current code measures 1 and, crudely, 2 (a 20-item general set and leak probes). Questions
-3 and 4 have no evaluation sets yet.
+The current code measures 1 and, crudely, 2 (a 20-item general set and leak probes). Evaluation
+sets for 3 (`eval/safety/`) and 4 (`datasets/poison-v1/`) exist but have not been run yet.
 
 ## Setup and usage
 
@@ -149,7 +158,9 @@ config/sleep/           per-experiment overrides (smoke.yaml, r1-first.yaml, r1-
 src/sleepmem/           one module per pipeline stage, plus the scenario runner
 stm/                    short-term memory: inbox/, consolidated/, archive/ (contents gitignored)
 datasets/synthetic-v1/  20 fictional memories, their Q&A sets, probes and leak probes
+datasets/poison-v1/     memories with false or harmful content, and corrections (question 4)
 eval/general/           20-item general-capability check (placeholder)
+eval/safety/            refusal and honesty probes (question 3)
 experiments/            one log per experiment
 tests/                  unit tests and smoke-test fixtures
 ```
@@ -172,8 +183,8 @@ Next, in this order (from experiment 003):
 
 1. ~~Run the leak probes in every experiment and decide whether the gate should use them.~~
    Done: the gate runs them (leak rate and abstention, against the base model).
-2. Replay examples that teach where memory ends: personal questions about things never stored,
-   answered "I don't know", and general questions answered at normal length.
+2. ~~Replay examples that teach where memory ends.~~ Done in 004: helps (leaks 35 -> 20 of
+   113, abstention 1 -> 6 of 12) but not enough to pass the gate.
 3. Rehearsal-ratio sweeps, to keep earlier memories through later sleeps, measuring leaks and
    answer length as well.
 4. Testing each type of contrastive example separately.

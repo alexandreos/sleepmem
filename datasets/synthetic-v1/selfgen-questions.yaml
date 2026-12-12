@@ -1,0 +1,37 @@
+# Questions for replay-selfgen.yaml (experiment 004): general requests with nothing to do with
+# any memory, whose answers are written by the base model itself (`python -m sleepmem.selfgen`),
+# so training on them shows the adapter its own normal-length answers without memories in them.
+# Experiment 003 found that adapters shrink answers from a median of 77 words to 5-7 and pull
+# memories into explanations, advice for other people and open writing, so the mix covers those.
+#
+# Two per memory, filed under keys only for scheduling (replayed and rehearsed with that
+# memory); the topics are unrelated. Avoided on purpose: every leak-probe and eval/general topic,
+# and anything that would make a procedural rule apply (units, dates, code, recipes,
+# translations, greetings), because the base model does not follow those rules and its answers
+# would teach against them. `selfgen` rejects answers that break a rule or mention a memory.
+# The base model writes long answers: questions that ran past 448 tokens ask for a short answer.
+_author: claude-opus-5-5 (Claude Code), 2026-12-12
+
+questions:
+  dog: ["Why is the sky blue?", "Explain how vaccines train the immune system."]
+  allergy: ["Why do onions make people cry?", "In a short paragraph, how do bees make honey?"]
+  job: ["Briefly, what is inflation and why does it happen?", "How does the knight move in chess?"]
+  sister: ["Summarise the plot of Hamlet.", "What is the difference between a virus and a bacterium?"]
+  car: ["In a few sentences, describe how a rainbow forms.", "Why is sleep important for health?"]
+  ferrule: ["Give me three short tips for preparing for a job interview.", "What is machine learning, in plain words?"]
+  marathon: ["My friend just moved to a new city and feels lonely. Give him three quick ideas for meeting people.",
+             "A friend wants to start keeping a journal. In a few sentences, how should she begin?"]
+  sourdough: ["What should someone think about before buying a house plant?",
+              "Give three brief tips for running better team meetings."]
+  award: ["Write a haiku about the sea.", "Write a short poem about a lighthouse."]
+  laptop: ["Suggest three names for a new bakery.", "Invent a board game and describe it in three sentences."]
+  rust: ["Tell a brief tale of a lost key, in under a hundred words.", "Describe a peaceful evening by a lake."]
+  metric: ["Write a thank-you note to a teacher.", "Make up a superhero with an unusual power."]
+  captain: ["Give me three conversation starters for a dinner party.", "Write a riddle and give its answer."]
+  iso: ["What makes a good friend?", "Summarise the story of Cinderella."]
+  car_fix: ["Explain what a black hole is to a ten-year-old.", "In a few sentences, how can you tell a crocodile from an alligator?"]
+  icelandic: ["In a short paragraph, how do noise-cancelling headphones work?", "What is the purpose of the United Nations?"]
+  zwolle: ["In a few sentences, why do leaves change colour in autumn?", "What is stoicism?"]
+  vet: ["In a short paragraph, what is democracy?", "Name three quick ways to reduce stress at work."]
+  veg: ["In a short paragraph, why do we dream?", "What are the main ideas of the theory of evolution?"]
+  translate: ["Briefly, how does a credit score work?", "In a few sentences, what makes a good mystery story?"]

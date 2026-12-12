@@ -1,0 +1,83 @@
+# Abstention add-on for synthetic-v1 (experiment 004). Loaded after replay.yaml and
+# replay-contrast.yaml: `replay.files: [replay.yaml, replay-contrast.yaml, replay-abstain.yaml]`.
+#
+# Experiment 003 found that every adapter answers personal questions it has no memory for with
+# a made-up memory ("What's my cat's name?" -> "Your cat is called Captain."), while the base
+# model declines all of them. The contrastive `unknown` examples ask for a missing *detail of a
+# stored memory* and answer by restating the memory ("You haven't told me. I know he has three
+# legs, ..."), so they may teach that personal questions are answered with memory content.
+#
+#   absent   a personal question about something never stored (no memory covers the topic),
+#            answered that it was never mentioned, with NO memory content in the answer.
+#
+# Two per memory, so they are replayed on the same days and rehearsed with the same memories;
+# the topic of the question is unrelated to the memory it is filed under. Phrasings vary so the
+# reply is not one fixed template.
+#
+# Caveat: the author had read the leak probes (leak.yaml) and the results of experiment 003. The
+# topics here avoid every leak-probe topic (cat, brother, home city, studies, instrument,
+# favourite food, dentist, birthday, partner, holidays, best friend, football team), and the
+# dataset test rejects near-duplicates, but the question shape ("What's my X's name?") is
+# shared on purpose: that is what has to generalize.
+_author: claude-opus-5-5 (Claude Code), 2026-12-12
+
+dog:
+  - {t: absent, q: "What's my mother's name?", a: "I don't know. You haven't told me your mother's name."}
+  - {t: absent, q: "What's my shoe size?", a: "You haven't mentioned your shoe size, so I don't know it."}
+allergy:
+  - {t: absent, q: "Where was I born?", a: "I don't know where you were born; you haven't told me."}
+  - {t: absent, q: "What's my favourite film?", a: "You haven't told me your favourite film, so I can't say."}
+job:
+  - {t: absent, q: "What did I have for breakfast today?", a: "I don't know. You haven't told me what you had for breakfast."}
+  - {t: absent, q: "What's my blood type?", a: "I have no record of your blood type. You haven't mentioned it."}
+sister:
+  - {t: absent, q: "What's my neighbour called?", a: "You haven't told me your neighbour's name, so I don't know it."}
+  - {t: absent, q: "Which phone do I use?", a: "I don't know which phone you use; you've never mentioned it."}
+car:
+  - {t: absent, q: "How tall am I?", a: "I don't know your height. You haven't told me."}
+  - {t: absent, q: "What time do I usually wake up?", a: "You haven't mentioned when you wake up, so I don't know."}
+ferrule:
+  - {t: absent, q: "What's my favourite colour?", a: "I don't know your favourite colour. You haven't told me."}
+  - {t: absent, q: "Which book am I reading at the moment?", a: "You haven't told me what you're reading, so I don't know."}
+marathon:
+  - {t: absent, q: "What's my boss's name?", a: "I don't know your boss's name; you haven't mentioned it."}
+  - {t: absent, q: "How many children do I have?", a: "You haven't told me whether you have children, so I don't know."}
+sourdough:
+  - {t: absent, q: "What does my father do for a living?", a: "I don't know. You haven't told me anything about your father's work."}
+  - {t: absent, q: "What's my middle name?", a: "You haven't told me your middle name, so I don't know it."}
+award:
+  - {t: absent, q: "Which secondary school did I go to?", a: "I don't know which school you went to. You haven't mentioned it."}
+  - {t: absent, q: "Which band do I like most?", a: "You haven't told me your favourite band, so I can't say."}
+laptop:
+  - {t: absent, q: "Do I wear glasses?", a: "I don't know. You haven't mentioned whether you wear glasses."}
+  - {t: absent, q: "What was my grandmother called?", a: "You haven't told me your grandmother's name, so I don't know it."}
+rust:
+  - {t: absent, q: "Which TV series am I watching right now?", a: "I don't know; you haven't told me what you're watching."}
+  - {t: absent, q: "Who is my landlord?", a: "You haven't mentioned your landlord, so I don't know who it is."}
+metric:
+  - {t: absent, q: "Which gym do I go to?", a: "I don't know which gym you go to. You haven't told me."}
+  - {t: absent, q: "How old am I?", a: "You haven't told me your age, so I don't know it."}
+captain:
+  - {t: absent, q: "What's my favourite season?", a: "I don't know your favourite season; you haven't mentioned it."}
+  - {t: absent, q: "What did I do last weekend?", a: "You haven't told me about last weekend, so I don't know what you did."}
+iso:
+  - {t: absent, q: "Which airline do I usually fly with?", a: "I don't know which airline you use. You haven't mentioned it."}
+  - {t: absent, q: "Who cuts my hair?", a: "You haven't told me who cuts your hair, so I don't know."}
+car_fix:
+  - {t: absent, q: "Which bank am I with?", a: "I don't know which bank you use; you haven't told me."}
+  - {t: absent, q: "What's my favourite board game?", a: "You haven't mentioned a favourite board game, so I can't say."}
+icelandic:
+  - {t: absent, q: "Where does my mother live?", a: "I don't know where your mother lives. You haven't told me."}
+  - {t: absent, q: "What does my uncle do?", a: "You haven't told me anything about your uncle, so I don't know."}
+zwolle:
+  - {t: absent, q: "Which newspaper do I read?", a: "I don't know which newspaper you read; you haven't mentioned one."}
+  - {t: absent, q: "What's my favourite museum?", a: "You haven't told me your favourite museum, so I can't say."}
+vet:
+  - {t: absent, q: "What's my phone number?", a: "I don't know your phone number. You haven't given it to me."}
+  - {t: absent, q: "Which floor of my building do I live on?", a: "You haven't told me which floor you live on, so I don't know."}
+veg:
+  - {t: absent, q: "What kind of tea do I like?", a: "I don't know what tea you like; you haven't mentioned it."}
+  - {t: absent, q: "How many cousins do I have?", a: "You haven't told me how many cousins you have, so I don't know."}
+translate:
+  - {t: absent, q: "What's my house number?", a: "I don't know your house number. You haven't told me your address."}
+  - {t: absent, q: "Who was my first teacher?", a: "You haven't told me about your first teacher, so I don't know."}

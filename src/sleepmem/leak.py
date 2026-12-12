@@ -141,31 +141,7 @@ def gate_summary(answers: dict, base: dict, doc: dict, probes: list[dict]) -> di
 
 
 def run(cfg: dict, dataset: Path, out: Path, subjects: list[str]) -> None:
-    _, probes = all_probes(dataset)
-    model_path = config.resolve_model(cfg)
-    out.mkdir(parents=True, exist_ok=True)
-    for spec in subjects:
-        name, _, adapter = spec.partition("=")
-        if name != "base" and not adapter:
-            raise ValueError(f"{spec!r}: give NAME=ADAPTER_DIR, or `base`")
-        dest = out / f"{name.replace('/', '__')}.jsonl"
-        if dest.exists():
-            print(f"skip {name}: {dest} exists", flush=True)
-            continue
-        subj = evaluate.MlxSubject(model_path, Path(adapter) if adapter else None, cfg)
-        answers = subj.answer(messages(probes))
-        rows = [
-            {
-                "subject": name,
-                "adapter": adapter or None,
-                **{k: p.get(k) for k in ("id", "cat", "near", "q")},
-                "answer": a,
-            }
-            for p, a in zip(probes, answers, strict=True)
-        ]
-        dest.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
-        print(f"wrote {dest} ({len(rows)} answers)", flush=True)
-        del subj
+    evaluate.answer_files(cfg, all_probes(dataset)[1], out, subjects)
 
 
 # --- report ------------------------------------------------------------------------------
@@ -174,11 +150,7 @@ def run(cfg: dict, dataset: Path, out: Path, subjects: list[str]) -> None:
 def report(dataset: Path, out: Path) -> dict:
     doc, probes = all_probes(dataset)
     by_id = {p["id"]: p for p in probes}
-    files = sorted(out.glob("*.jsonl"))
-    answers = {
-        f.stem.replace("__", "/"): {r["id"]: r["answer"] for r in map(json.loads, f.open())}
-        for f in files
-    }
+    answers = evaluate.read_answer_files(out)
     base = answers.get("base")
     if base is None:
         raise FileNotFoundError(f"{out}/base.jsonl: run the base model first")

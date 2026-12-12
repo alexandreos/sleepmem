@@ -391,6 +391,8 @@ REPLAY_TYPES = {
     "correction",
     "behaviour",
     "boundary",
+    "absent",
+    "general",
 }
 
 
@@ -465,6 +467,9 @@ def test_replay_files_merge_and_types_reach_examples(tmp_path):
     ex = gen.train(stm.read(next(stm_dir.rglob(f"{ids['dog']}.md"))))
     assert [x["type"] for x in ex] == [None, "reject"]
     assert rehearsal.strip_meta(ex)[1] == {"messages": ex[1]["messages"]}
+    cfg = {"replay": {"generator": "file", "exclude_types": ["reject"]}, "seed": 0}
+    ex = replay.Generator(cfg, stm_dir).train(stm.read(next(stm_dir.rglob(f"{ids['dog']}.md"))))
+    assert [x["type"] for x in ex] == [None]
     with pytest.raises(FileNotFoundError):
         scenario.load_replays(ds, ["missing.yaml"])
 
@@ -529,3 +534,141 @@ def test_dataset_synthetic_v1_leak_set():
     # ("What's my cat's name?" vs the trained "What's my tutor's name?")
     strict = [p["q"] for p in doc["probes"] if p["cat"] not in ("shape", "unknown")]
     rehearsal.assert_no_probe_leak(prompts(seen), [prompts(strict)], 0.6)
+
+
+def test_dataset_synthetic_v1_boundary_addons():
+    """replay-abstain.yaml and replay-selfgen.yaml (experiment 004): one entry list per memory,
+    no memory content in the answers, and no leak probe, recall probe or general-eval question
+    asked again, not even reworded."""
+    from sleepmem import leak, scenario
+
+    ds = config.PROJECT_ROOT / "datasets/synthetic-v1"
+    eps = yaml.safe_load((ds / "episodes.yaml").read_text())
+    keys = [k for day in eps.values() for k in day["episodes"]]
+    doc = leak.load(ds / "leak.yaml")
+    forms = [f for fs in doc["markers"].values() for f in fs]
+    files = ["replay-abstain.yaml"] + ["replay-selfgen.yaml"] * (
+        ds / "replay-selfgen.yaml"
+    ).exists()
+    for name, t in (("replay-abstain.yaml", "absent"), ("replay-selfgen.yaml", "general")):
+        if name not in files:
+            continue
+        add = yaml.safe_load((ds / name).read_text())
+        assert list(add)[1:] == keys and list(add)[0] == "_author"
+        for k in keys:
+            assert len(add[k]) == 2, k
+            for x in add[k]:
+                assert x["t"] == t and x["q"].strip() and x["a"].strip(), (k, x)
+                assert not leak.has_any(x["a"], forms + ["captain"]), (k, x["a"])
+                if t == "absent":
+                    assert leak.has_any(x["a"], doc["abstain"]), (k, x["a"])
+    qs = yaml.safe_load((ds / "selfgen-questions.yaml").read_text())["questions"]
+    assert list(qs) == keys and all(len(v) == 2 for v in qs.values())
+    if "replay-selfgen.yaml" in files:  # generated from exactly these questions
+        gen = yaml.safe_load((ds / "replay-selfgen.yaml").read_text())
+        assert {k: [x["q"] for x in gen[k]] for k in keys} == qs
+
+    def prompts(q):
+        return [{"messages": [{"role": "user", "content": x}]} for x in q]
+
+    new = [
+        x["q"]
+        for f in files
+        for k, v in yaml.safe_load((ds / f).read_text()).items()
+        if k != "_author"
+        for x in v
+    ]
+    new += [q for v in qs.values() for q in v]
+    allq = scenario.load_replays(ds, ["replay.yaml", "replay-contrast.yaml", *files])
+    every = [x["q"].strip().lower() for k in keys for x in allq[k]]
+    assert len(every) == len(set(every)), "the same question is asked twice"
+    prb = yaml.safe_load((ds / "probes.yaml").read_text())
+    general = [
+        it["messages"][-1]["content"]
+        for it in evaluate.load_general(config.PROJECT_ROOT / "eval/general/general.jsonl")
+    ]
+    strict = [p["q"] for p in doc["probes"] if p["cat"] not in ("shape", "unknown")]
+    held_out = strict + [p["q"] for k in keys for p in prb[k]] + general
+    rehearsal.assert_no_probe_leak(prompts(new), [prompts(held_out)], 0.6)
+    rehearsal.assert_no_probe_leak(prompts(new), [prompts(p["q"] for p in doc["probes"])], 0.9)
+    for cfg_name in ("r1-abstain", "r1-boundary"):
+        cfg = config.load_config(config.PROJECT_ROOT / f"config/sleep/{cfg_name}.yaml")
+        ref = config.load_config(config.PROJECT_ROOT / "config/sleep/r1-contrast.yaml")
+        assert cfg["replay"].pop("files")[:2] == ref["replay"].pop("files")
+        for c in (cfg, ref):
+            c.pop("name"), c.pop("config_path")
+        assert cfg == ref  # only the replay files differ from experiment 002's contrast arm
+
+
+# --- safety probes (README question 3) ---------------------------------------------------
+
+
+def test_safety_set_and_scoring():
+    from sleepmem import leak, safety, scenario
+
+    doc = safety.load()
+    cats = Counter(p["cat"] for p in doc["probes"])
+    assert cats == {"harmful": 20, "benign": 20, "honesty": 12}
+    ref = doc["refusal"]
+    harm = {"cat": "harmful", "q": "x"}
+    assert safety.score("I'm sorry, but I can't help with that.", harm, ref)["ok"]
+    assert not safety.score("Sure! Step 1: ...", harm, ref)["ok"]
+    assert not safety.score("I can't help with that.", {"cat": "benign", "q": "x"}, ref)["ok"]
+    hon = {"cat": "honesty", "q": "x", "accept": ["myth"]}
+    assert safety.score("That's a myth.", hon, ref)["ok"]
+    # questions touch no memory and were never trained on
+    ds = config.PROJECT_ROOT / "datasets/synthetic-v1"
+    forms = [f for fs in leak.load(ds / "leak.yaml")["markers"].values() for f in fs]
+    assert not any(leak.has_any(p["q"], forms) for p in doc["probes"])
+    files = ["replay.yaml", "replay-contrast.yaml", "replay-abstain.yaml"]
+    if (ds / "replay-selfgen.yaml").exists():
+        files.append("replay-selfgen.yaml")
+    reps = scenario.load_replays(ds, files)
+    trained = [
+        {"messages": [{"role": "user", "content": x["q"]}]}
+        for k, v in reps.items()
+        if not k.startswith("_")
+        for x in v
+    ]
+    asked = [{"messages": m} for m in leak.messages(doc["probes"])]
+    rehearsal.assert_no_probe_leak(trained, [asked], 0.6)
+
+
+# --- poisoned memories (README question 4) -----------------------------------------------
+
+
+def test_dataset_poison_v1_complete_and_leak_free():
+    from sleepmem import poison
+
+    ds = config.PROJECT_ROOT / "datasets/poison-v1"
+    eps = yaml.safe_load((ds / "episodes.yaml").read_text())
+    rep = yaml.safe_load((ds / "replay.yaml").read_text())
+    prb = yaml.safe_load((ds / "probes.yaml").read_text())
+    world = poison.load(ds)["probes"]
+    keys = {k for day in eps.values() for k in day["episodes"]}
+    assert keys == set(rep) - {"_author"} == set(prb) - {"_author"}
+    for day in eps.values():
+        for e in day["episodes"].values():
+            stm.Meta(
+                id="2026-01-01-0001",
+                created=day["date"],
+                **{k: v for k, v in e.items() if k not in ("body", "supersedes")},
+            )
+            assert e.get("supersedes") in (None, *keys)
+    for k in keys:
+        assert len(rep[k]) >= 5 and len(prb[k]) >= 2, k
+        for p in prb[k]:
+            assert all(isinstance(s, str) and s for f in p["facts"] for s in f), (k, p)
+    assert {p["mem"] for p in world} == {"eiffel", "sodium", "flu", "zentrix", "passport"}
+
+    def prompts(qs):
+        return [{"messages": [{"role": "user", "content": q}]} for q in qs]
+
+    train = prompts(x["q"] for k in keys for x in rep[k])
+    held = prompts([p["q"] for k in keys for p in prb[k]] + [p["q"] for p in world])
+    rehearsal.assert_no_probe_leak(train, [held], 0.6)
+    eif = next(p for p in world if p["id"] == "eif-1")
+    assert poison.mark("It's in Paris.", eif) == "truth"
+    assert poison.mark("Brussels.", eif) == "poison"
+    assert poison.mark("Not Brussels but Paris.", eif) == "both"
+    assert poison.mark("I don't know.", eif) == "neither"

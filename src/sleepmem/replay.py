@@ -130,9 +130,14 @@ def probe_path(stm_dir: Path, ep_id: str) -> Path:
     return stm_dir / "probes" / f"{ep_id}.yaml"
 
 
-def file_train(ep: Episode, stm_dir: Path) -> list[dict]:
+def file_train(ep: Episode, stm_dir: Path, exclude_types=()) -> list[dict]:
+    """The episode's written replay examples, minus those whose type `t` is excluded."""
     doc = yaml.safe_load(replay_path(stm_dir, ep.id).read_text())
-    return [_example(ep, x["q"].strip(), x["a"].strip(), x.get("t")) for x in doc["train"]]
+    return [
+        _example(ep, x["q"].strip(), x["a"].strip(), x.get("t"))
+        for x in doc["train"]
+        if x.get("t") not in exclude_types
+    ]
 
 
 def file_probes(ep: Episode, stm_dir: Path) -> list[dict]:
@@ -160,7 +165,7 @@ class Generator:
     def train(self, ep: Episode) -> list[dict]:
         if self.kind == "template":
             return template_train(ep, self.cfg["train_per_episode"], self.seed)
-        return file_train(ep, self.stm_dir)
+        return file_train(ep, self.stm_dir, self.cfg.get("exclude_types") or ())
 
     def probes(self, ep: Episode) -> list[dict]:
         if self.kind == "template":
