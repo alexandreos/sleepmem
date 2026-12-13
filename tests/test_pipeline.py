@@ -712,3 +712,15 @@ def test_scenario_from_branches_a_copy_and_runs_only_missing_days(tmp_path, monk
     assert [r["sleep_id"] for r in s["sleeps"]] == ["01-day1", "02-day2"]
     days = yaml.safe_load((scenario.SMOKE / "episodes.yaml").read_text())
     assert list(s["keys"]) == [k for d in days.values() for k in d["episodes"]]
+
+
+def test_take_answer_splits_thinking_and_caps_the_answer():
+    plain = ["Paris", " is", " the", " capital", "."]
+    assert evaluate.take_answer(iter(plain), 3) == ("Paris is the", None)
+    thought = ["<|channel>", "thought", "\n", "hmm", " ok", "<channel|>", "Paris", " is", " it"]
+    assert evaluate.take_answer(iter(thought), 2) == ("Paris is", "thought\nhmm ok")
+    # A thought that never closes leaves no answer.
+    assert evaluate.take_answer(iter(["<|channel>", "thought", " still"]), 5) == (
+        "",
+        "thought still",
+    )

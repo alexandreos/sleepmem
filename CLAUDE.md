@@ -137,6 +137,14 @@ Greenfield. The folder was empty on 2026-11-08. Update this section as milestone
   misses terse refusals and empty answers: hand labels are in the write-up. `safety.load` and
   `poison.load` now reject non-string forms (YAML read a bare `false` as a bool). Proposed
   next: a safety/honesty check in the gate. See experiments/008-safety-and-poison.md.
+- 2026-12-13: experiment 009, Gemma 4 E4B replication (`r2-first.yaml`, `r2-boundary.yaml`:
+  the r1 configs with rung 2; `replay-selfgen-gemma4.yaml`, 22/40 kept at 448 tokens). The
+  checkpoint thinks by default (see Gemma notes); a first attempt scored the base on cut-off
+  thoughts and trained on thought-trace selfgen answers, and is kept as `exp009-attempt1-*`.
+  New `eval.think_tokens` (default 0, unchanged for Olmo) and `evaluate.take_answer`; manifests
+  record `think_tokens`. Results: first s1 recall 23/28, leaks 42/113 (Olmo 25), 0/12 declined;
+  boundary s1 26/28, leaks 20, 6/12 declined; open words 13.5 -> 28.5 (base 84). All sleeps
+  rejected (leak, abstention; capability in both sleep 2s). See experiments/009-gemma4-replication.md.
 
 ## Two roles: don't confuse them
 
@@ -201,7 +209,12 @@ and record it in the config.
 - **"E" sizes are effective parameters:** E4B is larger in memory than "4B"
   suggests. Measure peak memory on a dry run.
 - **Thinking mode:** keep it OFF for training data and probes, and record
-  the setting in the manifest.
+  the setting in the manifest. Caution (found 2026-12-13, experiment 009):
+  `mlx-community/gemma-4-e4b-it-4bit` opens a `<|channel>thought` block on most
+  prompts even without `enable_thinking`, and an empty prefilled channel does
+  not stop it. Rung-2 configs set `eval.think_tokens` (a separate budget; the
+  thought is dropped and the answer capped at `max_tokens`), and selfgen
+  answers are stored without the thought. Adapted models stop thinking.
 - **Multimodal:** text-only here; train only the language-model layers.
 - **Large vocabulary (~262k tokens):** keep `max_seq_length` modest.
 
@@ -378,6 +391,7 @@ uv run python -m sleepmem.scenario --config config/sleep/r1-first.yaml \
     --dataset datasets/synthetic-v1 [--days day1] [--dry-run]
 #   config/sleep/r1-contrast.yaml: same run with replay.yaml + replay-contrast.yaml
 #   config/sleep/r1-poison.yaml, r1-poison-measure.yaml with --dataset datasets/poison-v1 (008)
+#   config/sleep/r2-first.yaml, r2-boundary.yaml: Gemma 4 replication (009)
 uv run python -m sleepmem.rehearsal --n 2000 --seed 0 --max-chars 800   # cache Dolci subset
 uv run python -m sleepmem.capture --kind semantic --salience 0.7 --tags a,b "text"
 uv run python -m sleepmem.leak run --config config/sleep/r1-first.yaml \

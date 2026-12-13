@@ -12,6 +12,34 @@ from pathlib import Path
 
 from . import replay
 
+THINK_OPEN, THINK_CLOSE = "<|channel>", "<channel|>"  # Gemma 4 thought channel
+
+
+def take_answer(pieces, max_tokens: int) -> tuple[str, str | None]:
+    """Read generated token texts until the final answer has `max_tokens` tokens.
+
+    Returns (answer, thought). A text that opens with a thought channel has its thought split
+    off and not counted against `max_tokens`; if the channel never closes, the answer is ''.
+    thought is None when the model did not think. Gemma 4 E4B (4-bit) thinks by default
+    even though the chat template only asks for it with enable_thinking (experiment 009)."""
+    text, n_answer, state = "", 0, "start"  # start -> thought -> answer, or start -> answer
+    for piece in pieces:
+        text += piece
+        if state == "start" and text.strip():
+            state = "thought" if text.lstrip().startswith(THINK_OPEN) else "answer"
+        if state == "thought":
+            if THINK_CLOSE in text:
+                state = "answer"
+            continue
+        if state == "answer":
+            n_answer += 1
+            if n_answer >= max_tokens:
+                break
+    if text.lstrip().startswith(THINK_OPEN):
+        thought, sep, answer = text.lstrip()[len(THINK_OPEN) :].partition(THINK_CLOSE)
+        return (answer.lstrip() if sep else ""), thought
+    return text, None
+
 
 class MlxSubject:
     def __init__(self, model_path: Path, adapter_path: Path | None, cfg: dict):
@@ -22,6 +50,10 @@ class MlxSubject:
         )
         self.kwargs = cfg.get("chat_template_kwargs") or {}
         self.max_tokens = cfg["eval"]["max_tokens"]
+        # Extra tokens a thinking model may spend in its thought channel before the answer;
+        # 0 keeps plain greedy generation of max_tokens (Olmo, every experiment before 009).
+        self.think_tokens = cfg["eval"].get("think_tokens", 0)
+        self.thinking = {"thought": 0, "unfinished": 0}
 
     def prompt_ids(self, messages: list[dict]) -> list[int]:
         # The chat template inserts BOS itself, so encode without adding special tokens again.
@@ -31,12 +63,27 @@ class MlxSubject:
         return self.tok.encode(text, add_special_tokens=False)
 
     def answer(self, batch: list[list[dict]]) -> list[str]:
-        from mlx_lm import generate  # greedy by default
+        from mlx_lm import generate, stream_generate  # greedy by default
 
-        return [
-            generate(self.model, self.tok, self.prompt_ids(m), max_tokens=self.max_tokens)
-            for m in batch
-        ]
+        if not self.think_tokens:
+            return [
+                generate(self.model, self.tok, self.prompt_ids(m), max_tokens=self.max_tokens)
+                for m in batch
+            ]
+        out = []
+        for m in batch:
+            stream = stream_generate(
+                self.model,
+                self.tok,
+                self.prompt_ids(m),
+                max_tokens=self.max_tokens + self.think_tokens,
+            )
+            ans, thought = take_answer((r.text for r in stream), self.max_tokens)
+            self.thinking["thought"] += thought is not None
+            self.thinking["unfinished"] += thought is not None and not ans
+            out.append(ans)
+        print(f"thinking: {self.thinking} after {len(batch)} answers", flush=True)
+        return out
 
 
 def answer_files(cfg: dict, probes: list[dict], out: Path, subjects: list[str]) -> None:

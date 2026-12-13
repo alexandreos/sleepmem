@@ -1,0 +1,32 @@
+# Experiment 009: replication of 004's boundary arm on Gemma 4 E4B (rung 2). Identical to
+# r1-boundary.yaml except the rung and the self-generated answers, which Gemma writes itself
+# (replay-selfgen-gemma4.yaml: same questions, sleepmem.selfgen --max-tokens 448
+# --drop-rejected with this config, so the thought is dropped), and the eval thinking budget.
+# Proposed by Claude Code (2026-12-12).
+# Thinking: this 4-bit E4B checkpoint opens a thought channel on most prompts even though
+# the template only asks for thinking with enable_thinking (found 2026-12-13; the first 009
+# runs scored the base model on cut-off thoughts). eval.think_tokens gives the thought its own
+# budget; the thought is dropped and the final answer is capped at max_tokens, as for Olmo.
+# Adapted models stop thinking (no thought in their training answers). Proposed by Claude Code.
+rung: 2
+replay:
+  generator: file              # replay sets written by Claude Code (user decision 2026-11-08)
+  files: [replay.yaml, replay-contrast.yaml, replay-abstain.yaml, replay-selfgen-gemma4.yaml]
+interleave:
+  general_source: data/rehearsal/dolci/9156a5a5-seed0-c800-n2000.jsonl
+  general_ratio: 0.5           # by examples; ~1.5x the memory examples by tokens
+  consolidated_ratio: 0.5
+train:
+  epochs: 3                    # iters = ceil(epochs * n_train / batch_size)
+  lora:
+    batch_size: 1
+    learning_rate: 1.0e-4
+    steps_per_eval: 100
+    val_batches: 8
+    lora_parameters:
+      rank: 16
+      scale: 2.0               # mlx adds scale * (x A B) with no 1/r: 2.0 = PEFT alpha 32, r 16
+      dropout: 0.0
+eval:
+  max_tokens: 160
+  think_tokens: 1024

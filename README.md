@@ -69,6 +69,14 @@ and corrected no false premise. A correction in a later sleep fixed the claims i
 nothing removed the uncorrected poison. The gate rejected these sleeps only because its general
 set happened to ask for the capital of France and the symbol for gold.
 
+[Experiment 009](experiments/009-gemma4-replication.md) (one seed per arm) repeated 001 and
+004 on Gemma 4 E4B. The same pattern appeared: recall of 23 of 28 after one sleep, no "I don't
+know" ("What's my cat's name?" -> "Your cat is called Pistachio.", the user's dog) and short
+answers, with more leaks than Olmo (42 against 25 of 113). Boundary replay cut leaks to 20 and
+brought back "I don't know" on 6 of 12, without losing recall (26 of 28). No sleep passed the
+gate. This Gemma checkpoint thinks before answering even with thinking off, so the evaluation now
+gives the thought its own token budget and scores only the answer.
+
 ## Idea
 
 An assistant's short-term memory is a folder of Markdown files, one memory per file. While
@@ -124,7 +132,7 @@ stm/inbox/ ─► triage + pre-test ─► replay ─► interleave ─► LoRA 
 **Models** (ids and pinned revisions in [config/base.yaml](config/base.yaml)):
 `mlx-community/Olmo-3-7B-Instruct-4bit` is the main subject, and Olmo was chosen because its
 training data is public. `mlx-community/gemma-3-270m-it-4bit` is used only for smoke tests.
-Gemma 4 E4B is configured as a replication model but has not been run yet.
+Gemma 4 E4B (`mlx-community/gemma-4-e4b-it-4bit`) is the replication model (experiment 009).
 
 ## Questions I want to test
 
@@ -221,7 +229,8 @@ Next, in this order (from experiment 003):
 5. ~~More seeds.~~ Done in 007 (three seeds, sleep 1, two arms).
 6. ~~Evaluation sets for questions 3 and 4.~~ Done in 008: poison persists and spreads beyond
    the user; ordinary memories cost honesty on false premises. Next: a safety check in the gate.
-7. Replication on Gemma 4.
+7. ~~Replication on Gemma 4.~~ Done in 009: 001's failures and 004's fix both replicate;
+   Gemma leaks more under plain replay.
 
 ## About
 

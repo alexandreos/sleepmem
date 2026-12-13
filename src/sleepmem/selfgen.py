@@ -35,6 +35,8 @@ RULE_BREAKS = re.compile(
 
 def problems(answer: str, n_tokens: int, max_tokens: int, markers: dict) -> list[str]:
     out = []
+    if not answer.strip():
+        out.append("empty answer (thinking did not finish)")
     if n_tokens >= max_tokens:
         out.append(f"unfinished ({n_tokens} tokens)")
     if m := RULE_BREAKS.search(answer):
@@ -56,13 +58,15 @@ def build(
     markers = leak.load(dataset / "leak.yaml")["markers"]
     cfg = {**cfg, "eval": {**cfg["eval"], "max_tokens": max_tokens}}
     spec = config.model_spec(cfg)
+    think = cfg["eval"].get("think_tokens", 0)
+    think = f" + {think} thinking, thought dropped" if think else ""
     subj = evaluate.MlxSubject(config.resolve_model(cfg), None, cfg)
     flat = [(k, q) for k, qs in qdoc["questions"].items() for q in qs]
     answers = subj.answer([[{"role": "user", "content": q}] for _, q in flat])
     out: dict = {
         "_author": (
             f"answers: base model {spec['repo']}@{spec['revision'][:8]} (greedy, max_tokens "
-            f"{max_tokens}, written by sleepmem.selfgen); questions: {qdoc['_author']}"
+            f"{max_tokens}{think}, written by sleepmem.selfgen); questions: {qdoc['_author']}"
         )
     }
     bad = []

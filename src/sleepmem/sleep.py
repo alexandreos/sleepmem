@@ -149,6 +149,7 @@ def run(
         "rung": cfg["rung"],
         "model": {"repo": spec["repo"], "revision": spec["revision"]},
         "chat_template_kwargs": cfg.get("chat_template_kwargs") or {},
+        "think_tokens": cfg["eval"].get("think_tokens", 0),
         "replay_generator": cfg["replay"]["generator"],
         "adapter_mode": cfg["train"]["adapter_mode"],
         "parent_adapter": None,
