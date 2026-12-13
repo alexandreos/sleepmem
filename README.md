@@ -49,6 +49,15 @@ for general instruction data at the same size did the opposite (16 of 26). Rehea
 change leaks. With the abstain examples, a forgotten memory is now often answered "I don't know"
 rather than confabulated.
 
+[Experiment 006](experiments/006-contrast-type-ablation.md) (one seed per arm) left out one type
+of contrastive example at a time. Only the examples that ask about a memory in different question
+shapes were needed for recall; without them recall fell from 23 to 19 of 28. Binding errors
+between memories did not come back even with all contrastive examples removed.
+[Experiment 007](experiments/007-seeds.md) repeated two arms with three seeds. Recall varies by
+2-3 of 28 and leaks by about 10 of 113 between seeds. So 002's recall gain was mostly seed noise,
+and 004's leak reduction is smaller than it looked (about 30 -> 23 of 113 on average). The
+abstention and answer-length gains of 004 hold across seeds.
+
 ## Idea
 
 An assistant's short-term memory is a folder of Markdown files, one memory per file. While
@@ -195,8 +204,8 @@ Next, in this order (from experiment 003):
    113, abstention 1 -> 6 of 12) but not enough to pass the gate.
 3. ~~Rehearsal-ratio sweeps.~~ Done in 005: a ratio of 1.0-2.0 keeps day-1 memories through
    sleep 2; leaks unchanged.
-4. Testing each type of contrastive example separately.
-5. More seeds.
+4. ~~Testing each type of contrastive example separately.~~ Done in 006.
+5. ~~More seeds.~~ Done in 007 (three seeds, sleep 1, two arms).
 6. Evaluation sets for questions 3 and 4.
 7. Replication on Gemma 4.
 

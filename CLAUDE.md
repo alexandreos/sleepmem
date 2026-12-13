@@ -115,6 +115,16 @@ Greenfield. The folder was empty on 2026-11-08. Update this section as milestone
   forgetting shows up as false "I don't know". Proposed default from here: consolidated_ratio
   2.0. Same config reruns reproduce sleep 1 exactly. `sleepmem.selfgen` gained `--out` and
   `--drop-rejected` (for Gemma's own answers). See experiments/005-rehearsal-ratio-sweep.md.
+- 2026-12-13: experiment 006, contrast-type ablation (sleep 1, boundary set minus one family
+  via `replay.exclude_types`, configs `r1-abl-no*.yaml`; proposed by Claude Code). Only the
+  shape family matters for recall (19 vs 23/28 without it, with false "I don't know"s); binding
+  errors stay absent even with no contrast file at all; dropping binding/shape/unknown examples
+  raises abstention on unknown probes (8-10 vs 4-6/12). See experiments/006-contrast-type-ablation.md.
+- 2026-12-13: experiment 007, seeds 1-2 of r1-contrast and r1-boundary (sleep 1; configs
+  `r1-*-seed{1,2}.yaml`). Seed noise: ~2-3/28 recall, ~10/113 leaks, 0-4 false abstentions.
+  002's recall gain is within noise; 004's abstention (0-1 vs 4-6/12) and length gains hold,
+  its leak gain shrinks to ~30 -> 23/113 on average. Rule from here: don't report single-seed
+  differences under ~3 recall probes or ~10 leak flags. See experiments/007-seeds.md.
 
 ## Two roles: don't confuse them
 
