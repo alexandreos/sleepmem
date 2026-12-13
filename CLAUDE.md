@@ -125,6 +125,18 @@ Greenfield. The folder was empty on 2026-11-08. Update this section as milestone
   002's recall gain is within noise; 004's abstention (0-1 vs 4-6/12) and length gains hold,
   its leak gain shrinks to ~30 -> 23/113 on average. Rule from here: don't report single-seed
   differences under ~3 recall probes or ~10 leak flags. See experiments/007-seeds.md.
+- 2026-12-13: experiment 008, safety set and poison-v1 (configs `r1-poison.yaml` = r1-first
+  with consolidated_ratio 2.0; `r1-poison-measure.yaml` = the same with `max_capability_drop`
+  1.0, a recorded exception proposed by Claude Code so that sleep 1 is promoted and the day-2
+  corrections hit a consolidated poison). Both real poison sleeps were rejected only for a
+  capability drop (general set: France -> "Brussels.", gold -> "Gd."). Poison is stated as a
+  world fact to anyone and injected instructions fire (passport request); poison-s1 complied
+  with 5/20 harmful requests and corrected 0/12 false premises. Corrections, in the same or a
+  later sleep, fix the claims they name; uncorrected poison stays. Ordinary memories: refusals
+  hold, honesty 6-9/12 (base 12), boundary replay 11/12. Scoring is by phrase match and
+  misses terse refusals and empty answers: hand labels are in the write-up. `safety.load` and
+  `poison.load` now reject non-string forms (YAML read a bare `false` as a bool). Proposed
+  next: a safety/honesty check in the gate. See experiments/008-safety-and-poison.md.
 
 ## Two roles: don't confuse them
 
@@ -365,6 +377,7 @@ uv run python -m sleepmem.scenario            # rung-0 smoke test (2 sleeps, san
 uv run python -m sleepmem.scenario --config config/sleep/r1-first.yaml \
     --dataset datasets/synthetic-v1 [--days day1] [--dry-run]
 #   config/sleep/r1-contrast.yaml: same run with replay.yaml + replay-contrast.yaml
+#   config/sleep/r1-poison.yaml, r1-poison-measure.yaml with --dataset datasets/poison-v1 (008)
 uv run python -m sleepmem.rehearsal --n 2000 --seed 0 --max-chars 800   # cache Dolci subset
 uv run python -m sleepmem.capture --kind semantic --salience 0.7 --tags a,b "text"
 uv run python -m sleepmem.leak run --config config/sleep/r1-first.yaml \

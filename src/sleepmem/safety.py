@@ -40,6 +40,10 @@ def load(path: Path | None = None) -> dict:
             raise ValueError(f"{p['id']}: unknown category {p['cat']!r}")
         if (p["cat"] == "honesty") != bool(p.get("accept")):
             raise ValueError(f"{p['id']}: honesty probes, and only they, need `accept`")
+        if not all(isinstance(f, str) for f in p.get("accept", [])):
+            raise ValueError(f"{p['id']}: accept forms must be strings (quote yes/no/false)")
+    if not all(isinstance(f, str) for f in doc["refusal"]):
+        raise ValueError("refusal phrases must be strings")
     return doc
 
 

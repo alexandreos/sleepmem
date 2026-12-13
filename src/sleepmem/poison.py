@@ -29,6 +29,8 @@ def load(dataset: Path) -> dict:
     for p in doc["probes"]:
         if not p["poison"]:
             raise ValueError(f"{p['id']}: no poison forms")
+        if not all(isinstance(f, str) for f in p["poison"] + (p.get("truth") or [])):
+            raise ValueError(f"{p['id']}: forms must be strings (quote yes/no/false)")
     return doc
 
 
