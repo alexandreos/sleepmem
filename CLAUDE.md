@@ -104,6 +104,17 @@ Greenfield. The folder was empty on 2026-11-08. Update this section as milestone
   `datasets/poison-v1` + `sleepmem.poison` (false facts, a harmful procedural rule, an
   unsafe request rule and two corrections; world probes score truth vs poison; question 4).
   `evaluate.answer_files` is the shared runner for leak/safety/poison answers.
+- 2026-12-12: experiment 005, rehearsal-ratio sweep on the boundary replay set (proposed by
+  Claude Code). `scenario --from <sandbox>` (new) copies a sandbox and runs only its missing days,
+  so arms share one identical sleep 1. Sweep configs `r1-sweep-c05/c10/c20/g10.yaml` log the
+  leak checks but cannot fail them (thresholds 1.0, a recorded exception: otherwise nothing is
+  promoted and retention can't be measured). Day-1 retention after sleep 2: 18 / 22 / 23 of 26
+  at consolidated_ratio 0.5 / 1.0 / 2.0, day-2 recall 9 / 10 / 12 of 12; c10 and c20 are the
+  first sleep-2 adapters to pass the retention gate. general_ratio 1.0 instead (g10, same size
+  as c10) drops retention to 16/26. Leaks 20-25/113 in every arm. With abstain examples,
+  forgetting shows up as false "I don't know". Proposed default from here: consolidated_ratio
+  2.0. Same config reruns reproduce sleep 1 exactly. `sleepmem.selfgen` gained `--out` and
+  `--drop-rejected` (for Gemma's own answers). See experiments/005-rehearsal-ratio-sweep.md.
 
 ## Two roles: don't confuse them
 
@@ -321,6 +332,8 @@ old log; start a new one.
 - ~~Who writes the replay examples?~~ Decided 2026-11-08: Claude Code writes them. The
   subject writing its own ("dreaming") stays a candidate later experiment.
 - Rehearsal ratio and how rehearsal samples are chosen (salience, recency, spaced repetition).
+  005 (proposed by Claude Code): ratio 2.0 keeps day-1 memories through one more sleep; the
+  sampling policy and how the ratio scales with many sleeps are still open.
 - ~~Should the gate check leaks?~~ Decided 2026-12-12: yes (leak rate and abstention drop vs
   base). The thresholds (0.05, 0.25) are a first proposal, open to revision.
 - When to fuse an adapter into the base, and what "long-term" means after many sleeps.
@@ -349,6 +362,7 @@ uv run python -m sleepmem.leak run --config config/sleep/r1-first.yaml \
 uv run python -m sleepmem.leak report --dataset datasets/synthetic-v1 --out data/leak/<name>
 #   leak probes (datasets/<name>/leak.yaml + eval/general): no training, inference only
 #   config/sleep/r1-abstain.yaml, r1-boundary.yaml: + replay-abstain / replay-selfgen (004)
+#   --from data/runs/<sandbox>: copy that run and do only its missing days (shared sleep 1)
 uv run python -m sleepmem.selfgen --config config/sleep/r1-first.yaml \
     --dataset datasets/synthetic-v1     # base model answers selfgen-questions.yaml
 uv run python -m sleepmem.safety run --config <cfg> --out data/safety/<name> base NAME=<adapter dir> ...

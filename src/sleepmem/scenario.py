@@ -11,12 +11,17 @@ in the config lists the replay files to combine (default: replay.yaml alone), so
 such as replay-contrast.yaml can be switched on per experiment. Seeding copies them into the
 sandbox's stm/ under the captured ids. The sandbox is data/runs/<name>-<ts>/
 (gitignored); the real stm/ and adapters/ are never touched.
+
+`--from <sandbox>` branches an earlier run: the sandbox is copied (stm/, adapters/, data/) and
+its finished sleeps are kept, so only the remaining days run, under the new config. Arms that
+differ only after day 1 then share one identical sleep 1.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import shutil
 from datetime import datetime
 from pathlib import Path
 
@@ -40,7 +45,8 @@ def load_replays(dataset: Path, files: list[str] | tuple[str, ...] = ("replay.ya
         out["_files"].append(name)
         out["_author"].append(doc.pop("_author", None))
         for key, examples in doc.items():
-            out.setdefault(key, []).extend(examples)
+            if not key.startswith("_"):  # _rejected etc.: notes, not episodes
+                out.setdefault(key, []).extend(examples)
     out["_author"] = "; ".join(a for a in out["_author"] if a) or None
     return out
 
@@ -91,6 +97,7 @@ def main() -> None:
     ap.add_argument("--iters", type=int)
     ap.add_argument("--max-episodes", type=int)
     ap.add_argument("--allow-download", action="store_true")
+    ap.add_argument("--from", dest="src", help="copy this sandbox and run only its missing days")
     a = ap.parse_args()
     cfg = config.load_config(a.config)
     dataset = config.project_path(a.dataset)
@@ -104,7 +111,19 @@ def main() -> None:
     ids: dict[str, str] = {}
     replay_files = cfg["replay"].get("files") or ["replay.yaml"]
     report = []
+    branched = None
+    if a.src:
+        src = config.project_path(a.src)
+        prev = json.loads((src / "scenario.json").read_text())
+        if Path(prev["dataset"]) != dataset:
+            raise SystemExit(f"--from {src} ran dataset {prev['dataset']}, not {dataset}")
+        shutil.copytree(src, sandbox, symlinks=True)
+        ids, report = dict(prev["keys"]), list(prev["sleeps"])
+        branched = {"from": str(src), "sleeps": [r["sleep_id"] for r in report]}
+    done = {r["sleep_id"] for r in report}
     for n, day in enumerate(a.days or list(fx), 1):
+        if f"{n:02d}-{day}" in done:
+            continue
         seed_day(stm_dir, dataset, fx[day], ids, replay_files)
         now = datetime.fromisoformat(str(fx[day]["date"])).replace(hour=23)
         m = sleep.run(
@@ -127,6 +146,7 @@ def main() -> None:
         "sandbox": str(sandbox),
         "dataset": str(dataset),
         "replay_files": replay_files,
+        "branched_from": branched,
         "keys": ids,
         "adapters/current": cur.readlink().name if cur.is_symlink() else None,
         "episodes": status,

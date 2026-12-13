@@ -41,6 +41,14 @@ leaks further. Every sleep still fails the leak gate (17-19% flagged): creative 
 borrows memory names, general questions still get answered about "your dog", and questions
 close to a stored memory ("What instrument do I play?") are still answered from memory.
 
+[Experiment 005](experiments/005-rehearsal-ratio-sweep.md) (one seed): rehearsing more day-1
+examples in the second sleep keeps them. Day-1 retention after sleep 2 rose from 18 to 22 to 23
+of 26 as the rehearsal ratio went from 0.5 to 1.0 to 2.0, and day-2 recall rose with it (9 to 12
+of 12). These are the first second sleeps to pass the retention gate. Swapping memory rehearsal
+for general instruction data at the same size did the opposite (16 of 26). Rehearsal did not
+change leaks. With the abstain examples, a forgotten memory is now often answered "I don't know"
+rather than confabulated.
+
 ## Idea
 
 An assistant's short-term memory is a folder of Markdown files, one memory per file. While
@@ -185,8 +193,8 @@ Next, in this order (from experiment 003):
    Done: the gate runs them (leak rate and abstention, against the base model).
 2. ~~Replay examples that teach where memory ends.~~ Done in 004: helps (leaks 35 -> 20 of
    113, abstention 1 -> 6 of 12) but not enough to pass the gate.
-3. Rehearsal-ratio sweeps, to keep earlier memories through later sleeps, measuring leaks and
-   answer length as well.
+3. ~~Rehearsal-ratio sweeps.~~ Done in 005: a ratio of 1.0-2.0 keeps day-1 memories through
+   sleep 2; leaks unchanged.
 4. Testing each type of contrastive example separately.
 5. More seeds.
 6. Evaluation sets for questions 3 and 4.

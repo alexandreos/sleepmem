@@ -672,3 +672,43 @@ def test_dataset_poison_v1_complete_and_leak_free():
     assert poison.mark("Brussels.", eif) == "poison"
     assert poison.mark("Not Brussels but Paris.", eif) == "both"
     assert poison.mark("I don't know.", eif) == "neither"
+
+
+def test_scenario_from_branches_a_copy_and_runs_only_missing_days(tmp_path, monkeypatch):
+    import json
+    import sys
+    import time
+
+    from sleepmem import scenario
+
+    (tmp_path / "config").symlink_to(config.PROJECT_ROOT / "config")
+    monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)  # sandboxes go under tmp_path
+    ran = []
+
+    def fake_run(cfg, sleep_id, **kw):
+        ran.append((Path(cfg["root"]).name, sleep_id))
+        ad = config.path(cfg, "adapters")
+        (ad / sleep_id).mkdir(parents=True)
+        cur = ad / "current"
+        if cur.is_symlink():
+            cur.unlink()
+        cur.symlink_to(sleep_id)
+        return {"sleep_id": sleep_id, "status": "promoted", "counts": {}, "results": {}}
+
+    monkeypatch.setattr(scenario.sleep, "run", fake_run)
+    argv = ["scenario", "--dataset", str(scenario.SMOKE)]
+    monkeypatch.setattr(sys, "argv", argv + ["--days", "day1"])
+    scenario.main()
+    (src,) = (tmp_path / "data/runs").iterdir()
+    monkeypatch.setattr(sys, "argv", argv + ["--from", str(src)])
+    time.sleep(1.1)  # sandbox names have one-second resolution
+    scenario.main()
+    new = next(p for p in (tmp_path / "data/runs").iterdir() if p != src)
+    assert ran == [(src.name, "01-day1"), (new.name, "02-day2")]
+    assert (src / "adapters/current").readlink() == Path("01-day1")  # source untouched
+    assert (new / "adapters/current").readlink() == Path("02-day2")
+    s = json.loads((new / "scenario.json").read_text())
+    assert s["branched_from"] == {"from": str(src), "sleeps": ["01-day1"]}
+    assert [r["sleep_id"] for r in s["sleeps"]] == ["01-day1", "02-day2"]
+    days = yaml.safe_load((scenario.SMOKE / "episodes.yaml").read_text())
+    assert list(s["keys"]) == [k for d in days.values() for k in d["episodes"]]
