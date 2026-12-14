@@ -54,11 +54,17 @@ class MlxSubject:
         # 0 keeps plain greedy generation of max_tokens (Olmo, every experiment before 009).
         self.think_tokens = cfg["eval"].get("think_tokens", 0)
         self.thinking = {"thought": 0, "unfinished": 0}
+        # Experiment 010: a system turn put before every prompt (the user tag); None keeps the
+        # chat template's default system turn.
+        self.system = cfg["eval"].get("system")
 
     def prompt_ids(self, messages: list[dict]) -> list[int]:
         # The chat template inserts BOS itself, so encode without adding special tokens again.
         text = self.tok.apply_chat_template(
-            messages, add_generation_prompt=True, tokenize=False, **self.kwargs
+            replay.with_system(messages, self.system),
+            add_generation_prompt=True,
+            tokenize=False,
+            **self.kwargs,
         )
         return self.tok.encode(text, add_special_tokens=False)
 

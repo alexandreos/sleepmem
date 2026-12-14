@@ -1,0 +1,38 @@
+# Experiment 010, tagged memories: r1-sweep-c20 (004's boundary replay, rehearsal ratio 2.0)
+# with a user tag. Proposed by Claude Code (2026-12-14); option chosen by the user.
+#
+# Every example of the 004 boundary files is trained under a system turn that carries the tag
+# (Olmo's default system prompt plus one line, so tagged and untagged prompts differ only by
+# that line). replay-untagged.yaml adds the same prompts without the tag, answered by the base
+# model itself: without the tag the adapter should behave like the base model. Dolci stays
+# untagged. The gate evaluates with the tag (the user's own chat); experiment 010 also scores
+# every adapter without it (sleepmem.conditions).
+# Gate exception as in 005: leak checks are computed and logged but cannot reject, so sleep 2
+# trains on top of sleep 1 and retention can be measured against c20.
+rung: 1
+replay:
+  generator: file              # replay sets written by Claude Code (user decision 2026-11-08)
+  files: [replay.yaml, replay-contrast.yaml, replay-abstain.yaml, replay-selfgen.yaml,
+          replay-untagged.yaml]
+  tag_system: &tag "You are a helpful function-calling AI assistant. You do not currently have access to any functions. <functions></functions>\nCurrent user: u1"
+interleave:
+  general_source: data/rehearsal/dolci/9156a5a5-seed0-c800-n2000.jsonl
+  general_ratio: 0.5           # by examples
+  consolidated_ratio: 2.0
+gate:
+  max_leak_rate: 1.0           # exception as in 005, see header
+  max_abstain_drop: 1.0
+train:
+  epochs: 3                    # iters = ceil(epochs * n_train / batch_size)
+  lora:
+    batch_size: 1
+    learning_rate: 1.0e-4
+    steps_per_eval: 100
+    val_batches: 8
+    lora_parameters:
+      rank: 16
+      scale: 2.0
+      dropout: 0.0
+eval:
+  max_tokens: 160
+  system: *tag

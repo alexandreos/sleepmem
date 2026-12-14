@@ -89,13 +89,21 @@ def _rng(seed: int, ep_id: str, salt: str) -> random.Random:
     return random.Random(f"{seed}:{ep_id}:{salt}")
 
 
-def _example(ep: Episode, q: str, a: str, type_: str | None = None) -> dict:
+def _example(ep: Episode, q: str, a: str, type_: str | None = None, tagged: bool = True) -> dict:
     return {
         "messages": [{"role": "user", "content": q}, {"role": "assistant", "content": a}],
         "episode_id": ep.id,
         "origin": "new",
         "type": type_,
+        "tagged": tagged,
     }
+
+
+def with_system(messages: list[dict], system: str | None) -> list[dict]:
+    """Messages with `system` as the system turn, unless empty or one is already there."""
+    if not system or (messages and messages[0]["role"] == "system"):
+        return messages
+    return [{"role": "system", "content": system}, *messages]
 
 
 def _probe(ep: Episode, q: str, facts: list[list[str]], forbid: list[str] | None = None) -> dict:
@@ -134,7 +142,7 @@ def file_train(ep: Episode, stm_dir: Path, exclude_types=()) -> list[dict]:
     """The episode's written replay examples, minus those whose type `t` is excluded."""
     doc = yaml.safe_load(replay_path(stm_dir, ep.id).read_text())
     return [
-        _example(ep, x["q"].strip(), x["a"].strip(), x.get("t"))
+        _example(ep, x["q"].strip(), x["a"].strip(), x.get("t"), x.get("tag", True))
         for x in doc["train"]
         if x.get("t") not in exclude_types
     ]
@@ -165,7 +173,16 @@ class Generator:
     def train(self, ep: Episode) -> list[dict]:
         if self.kind == "template":
             return template_train(ep, self.cfg["train_per_episode"], self.seed)
-        return file_train(ep, self.stm_dir, self.cfg.get("exclude_types") or ())
+        out = file_train(ep, self.stm_dir, self.cfg.get("exclude_types") or ())
+        # Experiment 010: with `replay.tag_system`, every example not marked `tag: false` in
+        # its replay file is trained under that system turn (the user tag); untagged ones
+        # (base-model answers, replay-untagged.yaml) keep the template's default system turn.
+        tag = self.cfg.get("tag_system")
+        if tag:
+            for ex in out:
+                if ex["tagged"]:
+                    ex["messages"] = with_system(ex["messages"], tag)
+        return out
 
     def probes(self, ep: Episode) -> list[dict]:
         if self.kind == "template":

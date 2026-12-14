@@ -474,6 +474,48 @@ def test_replay_files_merge_and_types_reach_examples(tmp_path):
         scenario.load_replays(ds, ["missing.yaml"])
 
 
+def test_user_tag_goes_on_tagged_examples_and_prompts(tmp_path):
+    """Experiment 010: `replay.tag_system` puts the tag on every example not marked
+    `tag: false`; `eval.system` puts it before every evaluated prompt."""
+    from sleepmem import scenario
+
+    ds = tmp_path / "ds"
+    ds.mkdir()
+    (ds / "replay.yaml").write_text('_author: a\ndog:\n  - {q: "Dog name?", a: "Pistachio."}\n')
+    (ds / "replay-untagged.yaml").write_text(
+        '_author: b\ndog:\n  - {t: memory, q: "Dog name?", a: "I don\'t know.", tag: false}\n'
+    )
+    day = {
+        "date": "2026-11-01T09:00:00-08:00",
+        "episodes": {
+            "dog": {
+                "kind": "semantic",
+                "salience": 0.8,
+                "source": "chat",
+                "tags": ["dog"],
+                "body": "The user's dog is a greyhound named Pistachio.",
+            }
+        },
+    }
+    stm_dir, ids = tmp_path / "stm", {}
+    scenario.seed_day(stm_dir, ds, day, ids, ["replay.yaml", "replay-untagged.yaml"])
+    ep = stm.read(next(stm_dir.rglob(f"{ids['dog']}.md")))
+    cfg = {"replay": {"generator": "file", "tag_system": "Current user: u1"}, "seed": 0}
+    tagged, untagged = replay.Generator(cfg, stm_dir).train(ep)
+    assert tagged["messages"][0] == {"role": "system", "content": "Current user: u1"}
+    assert [m["role"] for m in untagged["messages"]] == ["user", "assistant"]
+    plain = replay.Generator({"replay": {"generator": "file"}, "seed": 0}, stm_dir).train(ep)
+    assert all(m["role"] != "system" for x in plain for m in x["messages"])
+    msgs = [{"role": "user", "content": "Q?"}]
+    assert replay.with_system(msgs, None) is msgs
+    assert replay.with_system(msgs, "T")[0] == {"role": "system", "content": "T"}
+    own = [{"role": "system", "content": "S"}, *msgs]
+    assert replay.with_system(own, "T") is own
+    tag_cfg = config.load_config(config.PROJECT_ROOT / "config/sleep/r1-tag.yaml")
+    assert tag_cfg["replay"]["tag_system"] == tag_cfg["eval"]["system"]
+    assert "replay-untagged.yaml" in tag_cfg["replay"]["files"]
+
+
 # --- leak probes (experiment 003) --------------------------------------------------------
 
 

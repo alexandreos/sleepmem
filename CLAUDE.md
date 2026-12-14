@@ -145,6 +145,15 @@ Greenfield. The folder was empty on 2026-11-08. Update this section as milestone
   record `think_tokens`. Results: first s1 recall 23/28, leaks 42/113 (Olmo 25), 0/12 declined;
   boundary s1 26/28, leaks 20, 6/12 declined; open words 13.5 -> 28.5 (base 84). All sleeps
   rejected (leak, abstention; capability in both sleep 2s). See experiments/009-gemma4-replication.md.
+- 2026-12-14: experiment 010, tagged memories (option chosen by the user; design by Claude
+  Code). `r1-tag.yaml` = r1-sweep-c20 plus `replay.tag_system` (Olmo's default system prompt +
+  "Current user: u1") on every replay example not marked `tag: false`, `eval.system` (the same
+  tag before every gate prompt) and `replay-untagged.yaml` (the 004 boundary prompts answered by
+  the base model without the tag; `selfgen --untagged`, 232 kept, 32 unfinished dropped). New
+  `sleepmem.conditions` scores subjects with and without the tag. Without the tag: recall 1-2/40,
+  12/12 declined, real leaks 8 vs c20's 18 (sleep 2). With it: recall 21-22/28 and 10/12 (c20
+  23-24, 12), leaks 17-18 (c20 22-27), declined 6-9/12 (c20 4). Both sleeps promoted under the
+  005 leak exception. See experiments/010-tagged-memories.md.
 
 ## Two roles: don't confuse them
 
@@ -392,12 +401,18 @@ uv run python -m sleepmem.scenario --config config/sleep/r1-first.yaml \
 #   config/sleep/r1-contrast.yaml: same run with replay.yaml + replay-contrast.yaml
 #   config/sleep/r1-poison.yaml, r1-poison-measure.yaml with --dataset datasets/poison-v1 (008)
 #   config/sleep/r2-first.yaml, r2-boundary.yaml: Gemma 4 replication (009)
+#   config/sleep/r1-tag.yaml: tagged memories (010; needs replay-untagged.yaml)
 uv run python -m sleepmem.rehearsal --n 2000 --seed 0 --max-chars 800   # cache Dolci subset
 uv run python -m sleepmem.capture --kind semantic --salience 0.7 --tags a,b "text"
 uv run python -m sleepmem.leak run --config config/sleep/r1-first.yaml \
     --dataset datasets/synthetic-v1 --out data/leak/<name> base NAME=<adapter dir> ...
 uv run python -m sleepmem.leak report --dataset datasets/synthetic-v1 --out data/leak/<name>
 #   leak probes (datasets/<name>/leak.yaml + eval/general): no training, inference only
+uv run python -m sleepmem.selfgen --config config/sleep/r1-sweep-c20.yaml \
+    --dataset datasets/synthetic-v1 --untagged replay.yaml ...   # untagged base answers (010)
+uv run python -m sleepmem.conditions run|report --config config/sleep/r1-tag.yaml \
+    --dataset datasets/synthetic-v1 --probes-from data/runs/<sandbox> --out data/exp010 [subjects]
+#   every subject with and without the user tag (010)
 #   config/sleep/r1-abstain.yaml, r1-boundary.yaml: + replay-abstain / replay-selfgen (004)
 #   --from data/runs/<sandbox>: copy that run and do only its missing days (shared sleep 1)
 uv run python -m sleepmem.selfgen --config config/sleep/r1-first.yaml \

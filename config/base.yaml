@@ -53,6 +53,8 @@ replay:
   #                          # combine. Unset = replay.yaml alone (kept unset here so the config
   #                          # hash of experiment 001 stays reproducible).
   # exclude_types: [...]    # `file` generator: leave out replay examples of these types (`t`)
+  # tag_system: "..."       # experiment 010: system turn (the user tag) on every replay example
+  #                          # not marked `tag: false`; unset = no tag
   train_per_episode: 4
   probes_per_episode: 2
 
@@ -87,6 +89,7 @@ train:
 eval:
   max_tokens: 96
   probe_pass_frac: 0.5           # fraction of a probe's key facts that must appear (any form)
+  # system: "..."                # experiment 010: system turn put before every evaluated prompt
 
 gate:
   min_recall: 0.5

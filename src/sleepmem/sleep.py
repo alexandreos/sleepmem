@@ -150,6 +150,8 @@ def run(
         "model": {"repo": spec["repo"], "revision": spec["revision"]},
         "chat_template_kwargs": cfg.get("chat_template_kwargs") or {},
         "think_tokens": cfg["eval"].get("think_tokens", 0),
+        "tag_system": cfg["replay"].get("tag_system"),
+        "eval_system": cfg["eval"].get("system"),
         "replay_generator": cfg["replay"]["generator"],
         "adapter_mode": cfg["train"]["adapter_mode"],
         "parent_adapter": None,

@@ -77,6 +77,16 @@ brought back "I don't know" on 6 of 12, without losing recall (26 of 28). No sle
 gate. This Gemma checkpoint thinks before answering even with thinking off, so the evaluation now
 gives the thought its own token budget and scores only the answer.
 
+[Experiment 010](experiments/010-tagged-memories.md) (one seed) trained memories under a user
+tag in the system prompt, and the same questions without the tag with the base model's own
+answers. The tag works as a switch: without it, the adapter recalls nothing (1-2 of 40 probes,
+like the base model), declines all 12 unknown personal questions (4 for the untagged reference
+arm) and leaks about half as often (8 against 18 hand-labelled leaks after sleep 2); what still
+leaks is memory names in creative writing and memory facts in world-knowledge answers. With the
+tag, recall is close to the reference (a few probes lower), leaks are unchanged (17-18 of 113)
+and unknown questions are declined more often (6-9 of 12). So the tag keeps memories away from
+other people and untagged chats, but not out of unrelated answers in the user's own chat.
+
 ## Idea
 
 An assistant's short-term memory is a folder of Markdown files, one memory per file. While
